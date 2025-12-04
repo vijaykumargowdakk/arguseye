@@ -2,8 +2,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { SupplierWithRisk } from '@/types/supplier';
-
-// Fix default icons
+import { createPopupContent } from './RiskPopup';
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
@@ -103,7 +102,10 @@ export function SupplierMap({ suppliers, selectedSupplier, onMarkerClick }: Supp
           icon: getIcon(supplier)
         })
           .addTo(mapRef.current!)
-          .bindPopup(createPopupContent(supplier))
+          .bindPopup(createPopupContent(supplier), {
+            maxWidth: 400,
+            minWidth: 300
+          })
           .on('click', () => onMarkerClick(supplier));
         
         markersRef.current.set(supplier.id, marker);
@@ -131,65 +133,23 @@ export function SupplierMap({ suppliers, selectedSupplier, onMarkerClick }: Supp
         <h4 className="text-xs font-medium mb-2">Risk Level</h4>
         <div className="space-y-1.5 text-xs">
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-[#22c55e]" />
+            <div className="w-3 h-3 rounded-full bg-risk-secure" />
             <span className="text-muted-foreground">Secure</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-[#f59e0b]" />
+            <div className="w-3 h-3 rounded-full bg-risk-medium" />
             <span className="text-muted-foreground">Medium</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-[#ef4444]" />
+            <div className="w-3 h-3 rounded-full bg-risk-critical" />
             <span className="text-muted-foreground">High/Critical</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-[#6b7280]" />
+            <div className="w-3 h-3 rounded-full bg-muted-foreground" />
             <span className="text-muted-foreground">Pending</span>
           </div>
         </div>
       </div>
     </div>
   );
-}
-
-function createPopupContent(supplier: SupplierWithRisk): string {
-  const criticalityColor = {
-    'Critical': '#ef4444',
-    'High': '#f59e0b', 
-    'Medium': '#22c55e',
-    'Low': '#6b7280'
-  }[supplier.criticality] || '#6b7280';
-
-  let riskHtml = '';
-  if (supplier.analysisStatus === 'complete' && supplier.riskAnalysis) {
-    const riskColor = {
-      'Critical': '#ef4444',
-      'High': '#ef4444',
-      'Medium': '#f59e0b',
-      'Low': '#22c55e'
-    }[supplier.riskAnalysis.risk_level] || '#22c55e';
-    
-    riskHtml = `
-      <div style="border-top: 1px solid #333; padding-top: 8px; margin-top: 8px;">
-        <div style="font-size: 11px; font-weight: 500; color: ${riskColor}; margin-bottom: 4px;">
-          ${supplier.riskAnalysis.risk_detected ? `⚠️ ${supplier.riskAnalysis.risk_level} Risk` : '✓ Secure'}
-        </div>
-        <p style="font-size: 11px; color: #888; margin: 0;">${supplier.riskAnalysis.summary}</p>
-      </div>
-    `;
-  } else if (supplier.analysisStatus === 'analyzing') {
-    riskHtml = `<div style="font-size: 11px; color: #f59e0b;">Analyzing risks...</div>`;
-  }
-
-  return `
-    <div style="min-width: 200px; font-family: system-ui, sans-serif;">
-      <h3 style="font-weight: 600; font-size: 13px; margin: 0 0 4px 0; color: #fff;">${supplier.supplierName}</h3>
-      <p style="font-size: 11px; color: #888; margin: 0 0 8px 0;">${supplier.city}, ${supplier.country}</p>
-      <div style="display: flex; align-items: center; gap: 8px; font-size: 11px;">
-        <span style="color: #888;">${supplier.category}</span>
-        <span style="font-weight: 500; color: ${criticalityColor};">${supplier.criticality}</span>
-      </div>
-      ${riskHtml}
-    </div>
-  `;
 }

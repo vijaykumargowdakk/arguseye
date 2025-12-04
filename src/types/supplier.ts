@@ -3,6 +3,13 @@ export type RiskCategory = 'Logistics' | 'Geopolitical' | 'Regulatory' | 'Enviro
 export type Criticality = 'Low' | 'Medium' | 'High' | 'Critical';
 export type AnalysisStatus = 'pending' | 'analyzing' | 'complete' | 'error';
 
+export interface NewsSource {
+  title: string;
+  url: string;
+  source_name: string;
+  published_at: string;
+}
+
 export interface Supplier {
   id: number;
   supplierName: string;
@@ -21,6 +28,8 @@ export interface RiskAnalysis {
   category: RiskCategory;
   summary: string;
   action_recommendation: string;
+  key_risk_factors?: string[];
+  sources?: NewsSource[];
 }
 
 export interface SupplierWithRisk extends Supplier {

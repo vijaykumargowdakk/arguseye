@@ -57,6 +57,18 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        topbar: {
+          DEFAULT: "hsl(var(--topbar-background))",
+          border: "hsl(var(--topbar-border))",
+        },
+        risk: {
+          critical: "hsl(var(--risk-critical))",
+          high: "hsl(var(--risk-high))",
+          medium: "hsl(var(--risk-medium))",
+          low: "hsl(var(--risk-low))",
+          secure: "hsl(var(--risk-secure))",
+          analyzing: "hsl(var(--risk-analyzing))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",

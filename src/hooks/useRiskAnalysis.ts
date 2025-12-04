@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { SupplierWithRisk, RiskAnalysis, GDELTResponse } from '@/types/supplier';
+import { SupplierWithRisk, RiskAnalysis, GDELTResponse, GDELTArticle, NewsSource } from '@/types/supplier';
 
 const GDELT_BASE_URL = 'https://api.gdeltproject.org/api/v2/doc/doc';
 
@@ -11,7 +11,7 @@ function buildGDELTQuery(countryCode: string): string {
   return `${GDELT_BASE_URL}?query=${encodeURIComponent(finalQuery)}&mode=artlist&maxrecords=10&format=json&sort=DateDesc`;
 }
 
-async function fetchGDELTNews(countryCode: string): Promise<string[]> {
+async function fetchGDELTNews(countryCode: string): Promise<GDELTArticle[]> {
   try {
     const url = buildGDELTQuery(countryCode);
     const response = await fetch(url);
@@ -24,7 +24,7 @@ async function fetchGDELTNews(countryCode: string): Promise<string[]> {
     const data: GDELTResponse = await response.json();
     
     if (data.articles && data.articles.length > 0) {
-      return data.articles.map(article => article.title).filter(Boolean);
+      return data.articles;
     }
     
     return [];
@@ -34,21 +34,32 @@ async function fetchGDELTNews(countryCode: string): Promise<string[]> {
   }
 }
 
+interface GeminiResponse {
+  risk_level: 'Low' | 'Medium' | 'High' | 'Critical';
+  summary: string;
+  action_recommendation: string;
+  key_risk_factors: string[];
+  relevant_news_indices: number[];
+}
+
 async function analyzeWithGemini(
-  headlines: string[], 
+  articles: GDELTArticle[], 
   country: string, 
   apiKey: string
 ): Promise<RiskAnalysis> {
-  const systemPrompt = `You are a Supply Chain Risk Officer for GlobalFoundries. I will provide a list of recent news headlines for a supplier in ${country}.
-Task: Analyze them for supply chain disruption risks.
-Output: Return a STRICT JSON object (no markdown):
+  const headlines = articles.map((a, i) => `[${i}] ${a.title}`).join('\n');
+  
+  const systemPrompt = `You are a Supply Chain Risk Officer for GlobalFoundries. I will provide a list of news headlines for a supplier in ${country}.
+Task: Analyze them for risks to GlobalFoundries' supply chain.
+Output: Return a STRICT JSON object with this schema (no markdown, no code blocks):
 {
-"risk_detected": boolean,
-"risk_level": "Low" | "Medium" | "High" | "Critical",
-"category": "Logistics" | "Geopolitical" | "Regulatory" | "Environmental" | "None",
-"summary": "One concise sentence explaining the specific threat.",
-"action_recommendation": "One sentence advice for the procurement team."
-}`;
+  "risk_level": "Low" | "Medium" | "High" | "Critical",
+  "summary": "1 concise sentence explaining the threat.",
+  "action_recommendation": "1 sentence advice for procurement.",
+  "key_risk_factors": ["list", "of", "keywords"],
+  "relevant_news_indices": [0, 2]
+}
+Critical: If the risk is LOW, return an empty list for relevant_news_indices. If HIGH or CRITICAL, you MUST identify which article indices justify that rating.`;
 
   try {
     const response = await fetch(
@@ -63,7 +74,7 @@ Output: Return a STRICT JSON object (no markdown):
             {
               parts: [
                 { text: systemPrompt },
-                { text: `Headlines:\n${headlines.join('\n')}` }
+                { text: `Headlines:\n${headlines}` }
               ]
             }
           ],
@@ -85,21 +96,55 @@ Output: Return a STRICT JSON object (no markdown):
     // Extract JSON from response
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (jsonMatch) {
-      return JSON.parse(jsonMatch[0]) as RiskAnalysis;
+      const parsed: GeminiResponse = JSON.parse(jsonMatch[0]);
+      
+      // Map relevant articles to sources
+      const sources: NewsSource[] = (parsed.relevant_news_indices || [])
+        .filter(i => i >= 0 && i < articles.length)
+        .map(i => ({
+          title: articles[i].title,
+          url: articles[i].url,
+          source_name: articles[i].domain,
+          published_at: articles[i].seendate
+        }));
+
+      const riskDetected = parsed.risk_level !== 'Low';
+      
+      return {
+        risk_detected: riskDetected,
+        risk_level: parsed.risk_level,
+        category: determineCategory(parsed.key_risk_factors || []),
+        summary: parsed.summary,
+        action_recommendation: parsed.action_recommendation,
+        key_risk_factors: parsed.key_risk_factors || [],
+        sources
+      };
     }
     
     throw new Error('Invalid Gemini response format');
   } catch (error) {
     console.error('Gemini analysis error:', error);
-    // Return a default low-risk response on error
     return {
       risk_detected: false,
       risk_level: 'Low',
       category: 'None',
       summary: 'Unable to analyze - no significant risks detected in available data.',
-      action_recommendation: 'Continue standard monitoring procedures.'
+      action_recommendation: 'Continue standard monitoring procedures.',
+      key_risk_factors: [],
+      sources: []
     };
   }
+}
+
+function determineCategory(factors: string[]): RiskAnalysis['category'] {
+  const factorsLower = factors.map(f => f.toLowerCase()).join(' ');
+  
+  if (/tariff|sanction|export|entity list|ban|restriction/.test(factorsLower)) return 'Regulatory';
+  if (/strike|protest|war|conflict|political|government/.test(factorsLower)) return 'Geopolitical';
+  if (/flood|drought|earthquake|storm|typhoon|disaster|climate/.test(factorsLower)) return 'Environmental';
+  if (/shortage|delay|port|shipping|logistics|transport/.test(factorsLower)) return 'Logistics';
+  
+  return 'None';
 }
 
 export function useRiskAnalysis() {
@@ -117,22 +162,25 @@ export function useRiskAnalysis() {
     
     try {
       // Fetch GDELT news
-      const headlines = await fetchGDELTNews(supplier.countryCode);
+      const articles = await fetchGDELTNews(supplier.countryCode);
+      const headlines = articles.map(a => a.title);
       
-      if (headlines.length === 0) {
+      if (articles.length === 0) {
         // No news found, mark as secure
         onComplete(supplier.id, {
           risk_detected: false,
           risk_level: 'Low',
           category: 'None',
           summary: 'No concerning news found for this region.',
-          action_recommendation: 'Maintain standard supply chain monitoring.'
+          action_recommendation: 'Maintain standard supply chain monitoring.',
+          key_risk_factors: [],
+          sources: []
         }, []);
         return;
       }
       
       // Analyze with Gemini
-      const analysis = await analyzeWithGemini(headlines, supplier.country, apiKey);
+      const analysis = await analyzeWithGemini(articles, supplier.country, apiKey);
       onComplete(supplier.id, analysis, headlines);
     } catch (error) {
       console.error('Analysis error for supplier:', supplier.supplierName, error);
