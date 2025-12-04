@@ -32,6 +32,7 @@ export function UploadModal({ isOpen, onClose, onFileSelect, isLoading }: Upload
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     setDragActive(false);
     
     if (e.dataTransfer.files?.[0]) {
@@ -41,11 +42,27 @@ export function UploadModal({ isOpen, onClose, onFileSelect, isLoading }: Upload
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     setDragActive(true);
   };
 
-  const handleDragLeave = () => {
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
     setDragActive(false);
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    e.stopPropagation();
+    if (e.target.files?.[0]) {
+      handleFile(e.target.files[0]);
+    }
+  };
+
+  const handleBrowseClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    fileInputRef.current?.click();
   };
 
   return (
@@ -66,9 +83,8 @@ export function UploadModal({ isOpen, onClose, onFileSelect, isLoading }: Upload
             onDrop={handleDrop}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
-            onClick={() => fileInputRef.current?.click()}
             className={`
-              border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors
+              border-2 border-dashed rounded-lg p-8 text-center transition-colors
               ${dragActive 
                 ? 'border-primary bg-primary/10' 
                 : 'border-border hover:border-primary/50 hover:bg-muted/50'
@@ -81,7 +97,7 @@ export function UploadModal({ isOpen, onClose, onFileSelect, isLoading }: Upload
               type="file"
               accept=".csv"
               className="hidden"
-              onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
+              onChange={handleInputChange}
               disabled={isLoading}
             />
             
@@ -89,9 +105,18 @@ export function UploadModal({ isOpen, onClose, onFileSelect, isLoading }: Upload
             <p className="text-sm font-medium mb-1">
               {isLoading ? 'Processing...' : 'Drop your CSV file here'}
             </p>
-            <p className="text-xs text-muted-foreground">
-              or click to browse
+            <p className="text-xs text-muted-foreground mb-3">
+              or click the button below to browse
             </p>
+            <Button 
+              type="button"
+              variant="secondary" 
+              size="sm"
+              onClick={handleBrowseClick}
+              disabled={isLoading}
+            >
+              Browse Files
+            </Button>
           </div>
           
           {error && (
