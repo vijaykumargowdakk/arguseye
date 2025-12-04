@@ -3,26 +3,31 @@ import { SupplierWithRisk, RiskAnalysis, GDELTResponse, GDELTArticle, NewsSource
 
 const GDELT_BASE_URL = 'https://api.gdeltproject.org/api/v2/doc/doc';
 
-// === 1. GDELT LOGIC (BULLETPROOF VERSION) ===
+// === 1. GDELT LOGIC (SMART LENGTH HANDLING) ===
 function buildGDELTQuery(countryCode: string, city: string, supplierName: string, countryName: string): string {
-  // FIX: We removed specific "short" words like TSMC or SK to prevent "Phrase too short" error.
-  // We now rely purely on the CITY name + Risk Keywords. This is the safest way.
-  
-  // 1. RISK KEYWORDS (No quotes, just simple words)
+  // 1. RISK KEYWORDS
   const riskKeywords = 'tariff OR strike OR shortage OR flood OR earthquake OR outage OR storm OR disaster OR congestion';
   
-  // 2. TARGET (City Name ONLY)
-  // We purposely remove the supplier name from the query string to prevent "Too Short" errors.
-  // We will filter for the supplier name LATER in Gemini if needed.
-  // For now, if the CITY has a flood, we want to know.
+  // 2. TARGET LOGIC
+  // Remove special chars (quotes, parens)
   const safeCity = city.replace(/[^a-zA-Z0-9\s]/g, ''); 
   
-  // LOGIC: (Risks) AND (City)
-  const finalQuery = `(${riskKeywords}) AND "${safeCity}"`;
+  // FIX for "Phrase too short": 
+  // If city name is short (<= 4 chars like "Xian" or "Rome"), we MUST add the Country Name 
+  // to make the query specific enough for GDELT.
+  let targetPart = `"${safeCity}"`;
+  
+  if (safeCity.length <= 4) {
+    // Result: ("Xian" "China") -> GDELT treats space as AND
+    // This fixes the "Too Short" error for Xi'an, Rome, etc.
+    targetPart = `"${safeCity}" "${countryName}"`;
+  }
+
+  const finalQuery = `(${riskKeywords}) AND ${targetPart}`;
   
   console.log(`🔍 GDELT Query for ${city}:`, finalQuery);
   
-  return `${GDELT_BASE_URL}?query=${encodeURIComponent(finalQuery)}&mode=artlist&maxrecords=20&format=json&sort=DateDesc`;
+  return `${GDELT_BASE_URL}?query=${encodeURIComponent(finalQuery)}&mode=artlist&maxrecords=30&format=json&sort=DateDesc`;
 }
 
 async function fetchGDELTNews(countryCode: string, city: string, supplierName: string, countryName: string): Promise<GDELTArticle[]> {
@@ -38,7 +43,6 @@ async function fetchGDELTNews(countryCode: string, city: string, supplierName: s
         }
         return [];
     } catch (e) {
-        // If this still fails, it means GDELT has no data for this city.
         console.warn(`GDELT Parse Warning for ${city}:`, textResponse);
         return [];
     }
@@ -48,7 +52,7 @@ async function fetchGDELTNews(countryCode: string, city: string, supplierName: s
   }
 }
 
-// === 2. GEMINI LOGIC (STABLE & TIMED OUT) ===
+// === 2. GEMINI LOGIC (STABLE) ===
 interface GeminiResponse {
   risk_level: 'Low' | 'Medium' | 'High' | 'Critical';
   summary: string;
@@ -65,7 +69,7 @@ async function analyzeWithGemini(
   supplierName: string,
   apiKey: string
 ): Promise<RiskAnalysis> {
-  const slicedArticles = articles.slice(0, 10);
+  const slicedArticles = articles.slice(0, 15);
   const headlines = slicedArticles.map((a, i) => `[${i}] ${a.title}`).join('\n');
   
   const systemPrompt = `You are a Supply Chain Risk Analyst.
@@ -86,16 +90,15 @@ Output JSON only:
   "relevant_news_indices": [0, 2]
 }`;
 
-  // STABLE MODELS ONLY - Removed 2.0-flash to prevent hanging
-  const models = ['gemini-1.5-flash', 'gemini-1.5-flash-latest', 'gemini-pro'];
+  // STABLE MODELS ONLY
+  const models = ['gemini-1.5-flash', 'gemini-1.5-flash-latest'];
   
   for (const model of models) {
     try {
       console.log(`🤖 Trying Gemini Model: ${model}...`);
       
-      // TIMEOUT CONTROLLER: Kills request after 6 seconds
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
 
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
@@ -112,8 +115,9 @@ Output JSON only:
       
       clearTimeout(timeoutId);
 
+      // SPECIFIC ERROR HANDLING FOR 404
       if (response.status === 404) {
-        console.warn(`Model ${model} not found (404).`);
+        console.error(`❌ Model ${model} returned 404. This usually means the API KEY is invalid or API is not enabled.`);
         continue;
       }
 
@@ -121,8 +125,6 @@ Output JSON only:
 
       const data = await response.json();
       const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      
-      // Remove Markdown formatting if present
       const cleanText = text.replace(/```json/g, '').replace(/```/g, '').trim();
       const jsonMatch = cleanText.match(/\{[\s\S]*\}/);
       
@@ -151,11 +153,7 @@ Output JSON only:
         };
       }
     } catch (error: any) {
-      if (error.name === 'AbortError') {
-         console.warn(`Model ${model} timed out. Moving to next...`);
-      } else {
-         console.error(`Error with ${model}:`, error);
-      }
+      console.error(`Error with ${model}:`, error);
     }
   }
 
@@ -164,8 +162,8 @@ Output JSON only:
     risk_detected: false,
     risk_level: 'Low',
     category: 'None',
-    summary: 'AI Analysis unavailable. Checked news sources manually.',
-    action_recommendation: 'Check API Key or Network Connection.',
+    summary: 'AI Analysis Failed. Please check your API Key in Settings.',
+    action_recommendation: 'Ensure your Google AI Studio key is active.',
     sources: [],
     scanned_article_count: 0,
     relevant_articles: []
@@ -236,7 +234,6 @@ export function useRiskAnalysis() {
     for (let i = 0; i < suppliers.length; i++) {
       setAnalysisProgress({ current: i + 1, total: suppliers.length });
       await analyzeSupplier(suppliers[i], apiKey, onAnalyzing, onComplete, onError);
-      // Small delay
       if (i < suppliers.length - 1) await new Promise(resolve => setTimeout(resolve, 500));
     }
     
