@@ -3,17 +3,22 @@ import { SupplierWithRisk, RiskAnalysis, GDELTResponse, GDELTArticle, NewsSource
 
 const GDELT_BASE_URL = 'https://api.gdeltproject.org/api/v2/doc/doc';
 
-function buildGDELTQuery(countryCode: string): string {
-  const riskQuery = '(tariff OR strike OR protest OR shortage OR "export control" OR drought OR flood OR earthquake OR sanction OR "entity list")';
-  const industryQuery = '(semiconductor OR "GlobalFoundries" OR silicon OR wafer OR chip OR foundry OR "supply chain")';
-  const finalQuery = `${riskQuery} AND ${industryQuery} sourcecountry:${countryCode}`;
+function buildGDELTQuery(countryCode: string, city: string, supplierName: string): string {
+  // Broadnet Strategy: Capture physical risks (location-based) OR industry risks (sector-based)
+  const riskKeywords = '(tariff OR strike OR protest OR shortage OR "export control" OR drought OR flood OR earthquake OR landslide OR "power outage" OR storm OR typhoon OR evacuation OR sanction OR "entity list" OR disaster OR cyclone OR hurricane)';
   
-  return `${GDELT_BASE_URL}?query=${encodeURIComponent(finalQuery)}&mode=artlist&maxrecords=10&format=json&sort=DateDesc`;
+  // CRITICAL: Search for City OR Supplier Name OR Industry keywords
+  const targetKeywords = `("${city}" OR "${supplierName}" OR semiconductor OR silicon OR wafer OR chip OR foundry OR "supply chain")`;
+  
+  // Logic: (Bad Thing happened) AND (It involved the City OR the Supplier OR the Industry)
+  const finalQuery = `${riskKeywords} AND ${targetKeywords} sourcecountry:${countryCode}`;
+  
+  return `${GDELT_BASE_URL}?query=${encodeURIComponent(finalQuery)}&mode=artlist&maxrecords=15&format=json&sort=DateDesc`;
 }
 
-async function fetchGDELTNews(countryCode: string): Promise<GDELTArticle[]> {
+async function fetchGDELTNews(countryCode: string, city: string, supplierName: string): Promise<GDELTArticle[]> {
   try {
-    const url = buildGDELTQuery(countryCode);
+    const url = buildGDELTQuery(countryCode, city, supplierName);
     const response = await fetch(url);
     
     if (!response.ok) {
@@ -44,18 +49,26 @@ interface GeminiResponse {
 
 async function analyzeWithGemini(
   articles: GDELTArticle[], 
-  country: string, 
+  country: string,
+  city: string,
+  supplierName: string,
   apiKey: string
 ): Promise<RiskAnalysis> {
   const headlines = articles.map((a, i) => `[${i}] ${a.title}`).join('\n');
   
-  const systemPrompt = `You are a Supply Chain Risk Officer for GlobalFoundries. I will provide a list of news headlines for a supplier in ${country}.
-Task: Analyze them for risks to GlobalFoundries' supply chain.
+  const systemPrompt = `You are a Supply Chain Risk Intelligence Officer.
+I am sending you news headlines related to ${supplierName} located in ${city}, ${country}.
+
+CRITICAL INSTRUCTIONS:
+- Location Relevance: If a headline mentions a natural disaster (flood, storm, landslide, typhoon, earthquake, drought) in ${city} or the surrounding province/region, you MUST flag it as HIGH or CRITICAL RISK, even if the article does not mention semiconductors or manufacturing.
+- Infrastructure Logic: Assume that severe weather or disasters affecting the region will impact logistics (roads, ports), power supply, and workforce availability, which are critical for any supplier operations.
+- Geopolitical Risks: Tariffs, sanctions, export controls, or political instability affecting ${country} should be flagged appropriately.
+
 Output: Return a STRICT JSON object with this schema (no markdown, no code blocks):
 {
   "risk_level": "Low" | "Medium" | "High" | "Critical",
-  "summary": "1 concise sentence explaining the threat.",
-  "action_recommendation": "1 sentence advice for procurement.",
+  "summary": "Specific details about the threat (e.g., 'Heavy flooding in ${city} has damaged roads near industrial zones').",
+  "action_recommendation": "Specific advice (e.g., 'Verify route accessibility with local logistics provider').",
   "key_risk_factors": ["list", "of", "keywords"],
   "relevant_news_indices": [0, 2]
 }
@@ -161,8 +174,8 @@ export function useRiskAnalysis() {
     onAnalyzing(supplier.id);
     
     try {
-      // Fetch GDELT news
-      const articles = await fetchGDELTNews(supplier.countryCode);
+      // Fetch GDELT news with location-aware query
+      const articles = await fetchGDELTNews(supplier.countryCode, supplier.city, supplier.supplierName);
       const headlines = articles.map(a => a.title);
       
       if (articles.length === 0) {
@@ -179,8 +192,8 @@ export function useRiskAnalysis() {
         return;
       }
       
-      // Analyze with Gemini
-      const analysis = await analyzeWithGemini(articles, supplier.country, apiKey);
+      // Analyze with Gemini (location-aware)
+      const analysis = await analyzeWithGemini(articles, supplier.country, supplier.city, supplier.supplierName, apiKey);
       onComplete(supplier.id, analysis, headlines);
     } catch (error) {
       console.error('Analysis error for supplier:', supplier.supplierName, error);
