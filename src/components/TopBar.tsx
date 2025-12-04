@@ -1,16 +1,26 @@
-import { Shield, Upload, Radio, RefreshCw } from 'lucide-react';
+import { Shield, Upload, Radio, RefreshCw, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 interface TopBarProps {
   onUploadClick: () => void;
   onAnalyzeClick: () => void;
+  onExportCSV: () => void;
+  onExportText: () => void;
   isAnalyzing: boolean;
   supplierCount: number;
 }
 
 export function TopBar({ 
   onUploadClick, 
-  onAnalyzeClick, 
+  onAnalyzeClick,
+  onExportCSV,
+  onExportText,
   isAnalyzing, 
   supplierCount 
 }: TopBarProps) {
@@ -43,6 +53,28 @@ export function TopBar({
           <Upload className="w-4 h-4" />
           <span className="hidden sm:inline">Upload CSV</span>
         </Button>
+        
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button 
+              variant="outline" 
+              size="sm"
+              className="gap-2"
+              disabled={supplierCount === 0}
+            >
+              <Download className="w-4 h-4" />
+              <span className="hidden sm:inline">Export</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={onExportCSV}>
+              Export as CSV
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onExportText}>
+              Export as Text
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         
         <Button 
           variant="default" 
