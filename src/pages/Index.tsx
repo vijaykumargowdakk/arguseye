@@ -8,7 +8,7 @@ import { useRiskAnalysis } from '@/hooks/useRiskAnalysis';
 import { useApiKey } from '@/hooks/useApiKey';
 import { SupplierWithRisk } from '@/types/supplier';
 import { useToast } from '@/hooks/use-toast';
-
+import { exportToCSV, exportToText } from '@/utils/exportData';
 export default function Index() {
   const { toast } = useToast();
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -71,6 +71,8 @@ export default function Index() {
       <TopBar
         onUploadClick={() => setIsUploadOpen(true)}
         onAnalyzeClick={handleAnalyzeAll}
+        onExportCSV={() => exportToCSV(suppliers)}
+        onExportText={() => exportToText(suppliers)}
         isAnalyzing={isAnalyzing}
         supplierCount={suppliers.length}
       />
