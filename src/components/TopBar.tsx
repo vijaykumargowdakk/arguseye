@@ -22,8 +22,8 @@ export function TopBar({
             <Shield className="w-5 h-5 text-primary" />
           </div>
           <div className="flex flex-col">
-            <span className="text-sm font-bold tracking-wide text-gradient-primary">SENTINEL</span>
-            <span className="text-[10px] text-muted-foreground -mt-0.5">GlobalFoundries Watchtower</span>
+            <span className="text-sm font-bold tracking-wide text-gradient-primary">SUPPLYCHAIN SENTINEL</span>
+            <span className="text-[10px] text-muted-foreground -mt-0.5">Supply Chain Risk Monitor</span>
           </div>
         </div>
         
