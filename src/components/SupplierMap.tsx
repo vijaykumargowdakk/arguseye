@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -17,9 +17,9 @@ function createCustomIcon(color: string, pulse: boolean = false): L.DivIcon {
   return L.divIcon({
     className: 'custom-marker',
     html: `
-      <div class="relative">
-        ${pulse ? `<div class="absolute inset-0 rounded-full animate-ping" style="background: ${color}; opacity: 0.4;"></div>` : ''}
-        <div class="w-4 h-4 rounded-full border-2 border-white shadow-lg" style="background: ${color};"></div>
+      <div style="position: relative;">
+        ${pulse ? `<div style="position: absolute; inset: 0; border-radius: 50%; animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite; background: ${color}; opacity: 0.4;"></div>` : ''}
+        <div style="width: 16px; height: 16px; border-radius: 50%; border: 2px solid white; box-shadow: 0 4px 6px rgba(0,0,0,0.3); background: ${color};"></div>
       </div>
     `,
     iconSize: [16, 16],
@@ -30,33 +30,32 @@ function createCustomIcon(color: string, pulse: boolean = false): L.DivIcon {
 
 function getMarkerIcon(supplier: SupplierWithRisk): L.DivIcon {
   if (supplier.analysisStatus === 'analyzing') {
-    return createCustomIcon('#f59e0b', true); // Amber/yellow, pulsing
+    return createCustomIcon('#f59e0b', true);
   }
   
   if (supplier.analysisStatus === 'complete' && supplier.riskAnalysis) {
     const { risk_level, risk_detected } = supplier.riskAnalysis;
     
     if (!risk_detected || risk_level === 'Low') {
-      return createCustomIcon('#22c55e'); // Green
+      return createCustomIcon('#22c55e');
     }
     
     if (risk_level === 'Critical' || risk_level === 'High') {
-      return createCustomIcon('#ef4444', true); // Red, pulsing
+      return createCustomIcon('#ef4444', true);
     }
     
-    return createCustomIcon('#f59e0b'); // Amber for medium
+    return createCustomIcon('#f59e0b');
   }
   
-  // Default/pending - gray
   return createCustomIcon('#6b7280');
 }
 
 interface MapCenterProps {
   center: [number, number];
-  zoom?: number;
+  zoom: number;
 }
 
-function MapCenter({ center, zoom = 4 }: MapCenterProps) {
+function MapCenter({ center, zoom }: MapCenterProps) {
   const map = useMap();
   
   useEffect(() => {
@@ -73,22 +72,16 @@ interface SupplierMapProps {
 }
 
 export function SupplierMap({ suppliers, selectedSupplier, onMarkerClick }: SupplierMapProps) {
-  const mapRef = useRef<L.Map>(null);
-  
-  // Calculate center based on selected supplier or default to world view
   const center: [number, number] = selectedSupplier?.lat && selectedSupplier?.lon
     ? [selectedSupplier.lat, selectedSupplier.lon]
     : [30, 0];
   
   const zoom = selectedSupplier ? 6 : 2;
-  
-  // Filter suppliers with valid coordinates
   const validSuppliers = suppliers.filter(s => s.lat && s.lon);
 
   return (
     <div className="flex-1 relative">
       <MapContainer
-        ref={mapRef}
         center={center}
         zoom={zoom}
         className="w-full h-full"
