@@ -1,25 +1,17 @@
 import { useCallback, useState } from 'react';
 import { SupplierWithRisk, RiskAnalysis, GDELTResponse, GDELTArticle, NewsSource } from '@/types/supplier';
+import { supabase } from '@/integrations/supabase/client';
 
 const GDELT_BASE_URL = 'https://api.gdeltproject.org/api/v2/doc/doc';
 
 // === 1. GDELT LOGIC (SMART LENGTH HANDLING) ===
 function buildGDELTQuery(countryCode: string, city: string, supplierName: string, countryName: string): string {
-  // 1. RISK KEYWORDS
   const riskKeywords = 'tariff OR strike OR shortage OR flood OR earthquake OR outage OR storm OR disaster OR congestion';
-  
-  // 2. TARGET LOGIC
-  // Remove special chars (quotes, parens)
   const safeCity = city.replace(/[^a-zA-Z0-9\s]/g, ''); 
   
-  // FIX for "Phrase too short": 
-  // If city name is short (<= 4 chars like "Xian" or "Rome"), we MUST add the Country Name 
-  // to make the query specific enough for GDELT.
   let targetPart = `"${safeCity}"`;
   
   if (safeCity.length <= 4) {
-    // Result: ("Xian" "China") -> GDELT treats space as AND
-    // This fixes the "Too Short" error for Xi'an, Rome, etc.
     targetPart = `"${safeCity}" "${countryName}"`;
   }
 
@@ -37,14 +29,14 @@ async function fetchGDELTNews(countryCode: string, city: string, supplierName: s
     const textResponse = await response.text();
 
     try {
-        const data: GDELTResponse = JSON.parse(textResponse);
-        if (data.articles && data.articles.length > 0) {
-            return data.articles;
-        }
-        return [];
+      const data: GDELTResponse = JSON.parse(textResponse);
+      if (data.articles && data.articles.length > 0) {
+        return data.articles;
+      }
+      return [];
     } catch (e) {
-        console.warn(`GDELT Parse Warning for ${city}:`, textResponse);
-        return [];
+      console.warn(`GDELT Parse Warning for ${city}:`, textResponse);
+      return [];
     }
   } catch (error) {
     console.error('GDELT Network Error:', error);
@@ -52,122 +44,90 @@ async function fetchGDELTNews(countryCode: string, city: string, supplierName: s
   }
 }
 
-// === 2. GEMINI LOGIC (STABLE) ===
+// === 2. GEMINI LOGIC (NOW USING SECURE EDGE FUNCTION) ===
 interface GeminiResponse {
   risk_level: 'Low' | 'Medium' | 'High' | 'Critical';
   summary: string;
   action_recommendation: string;
   key_risk_factors: string[];
   relevant_news_indices: number[];
-  scanned_article_count: number;
 }
 
 async function analyzeWithGemini(
   articles: GDELTArticle[], 
   country: string,
   city: string,
-  supplierName: string,
-  apiKey: string
+  supplierName: string
 ): Promise<RiskAnalysis> {
   const slicedArticles = articles.slice(0, 15);
-  const headlines = slicedArticles.map((a, i) => `[${i}] ${a.title}`).join('\n');
+  const headlines = slicedArticles.map(a => a.title);
   
-  const systemPrompt = `You are a Supply Chain Risk Analyst.
-Headlines for ${city}, ${country}:
-${headlines}
+  try {
+    console.log(`🤖 Calling secure backend function for ${city}...`);
+    
+    const { data, error } = await supabase.functions.invoke('analyze-risk', {
+      body: { headlines, city, country, supplierName }
+    });
 
-Task:
-1. Identify natural disasters (flood/storm/quake) in ${city}. If found, Risk = HIGH.
-2. Identify logistics issues (strikes/port congestion) in ${country}.
-3. Ignore unrelated news.
-
-Output JSON only:
-{
-  "risk_level": "Low" | "Medium" | "High" | "Critical",
-  "summary": "1 sentence explanation.",
-  "action_recommendation": "1 sentence advice.",
-  "key_risk_factors": ["Tag1", "Tag2"],
-  "relevant_news_indices": [0, 2]
-}`;
-
-  // STABLE MODELS ONLY
-  const models = ['gemini-1.5-flash', 'gemini-1.5-flash-latest'];
-  
-  for (const model of models) {
-    try {
-      console.log(`🤖 Trying Gemini Model: ${model}...`);
-      
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: systemPrompt }] }],
-            generationConfig: { temperature: 0.1 }
-          }),
-          signal: controller.signal
-        }
-      );
-      
-      clearTimeout(timeoutId);
-
-      // SPECIFIC ERROR HANDLING FOR 404
-      if (response.status === 404) {
-        console.error(`❌ Model ${model} returned 404. This usually means the API KEY is invalid or API is not enabled.`);
-        continue;
-      }
-
-      if (!response.ok) throw new Error(`API Error ${response.status}`);
-
-      const data = await response.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const cleanText = text.replace(/```json/g, '').replace(/```/g, '').trim();
-      const jsonMatch = cleanText.match(/\{[\s\S]*\}/);
-      
-      if (jsonMatch) {
-        const parsed: GeminiResponse = JSON.parse(jsonMatch[0]);
-        
-        const sources: NewsSource[] = (parsed.relevant_news_indices || [])
-          .filter(i => i >= 0 && i < slicedArticles.length)
-          .map(i => ({
-            title: slicedArticles[i].title,
-            url: slicedArticles[i].url,
-            source_name: slicedArticles[i].domain,
-            published_at: slicedArticles[i].seendate
-          }));
-
-        return {
-          risk_detected: parsed.risk_level !== 'Low',
-          risk_level: parsed.risk_level,
-          category: determineCategory(parsed.key_risk_factors || []),
-          summary: parsed.summary,
-          action_recommendation: parsed.action_recommendation,
-          key_risk_factors: parsed.key_risk_factors || [],
-          sources,
-          scanned_article_count: slicedArticles.length,
-          relevant_articles: []
-        };
-      }
-    } catch (error: any) {
-      console.error(`Error with ${model}:`, error);
+    if (error) {
+      console.error('Edge function error:', error);
+      throw new Error(error.message);
     }
-  }
 
-  // Fallback if all fail
-  return {
-    risk_detected: false,
-    risk_level: 'Low',
-    category: 'None',
-    summary: 'AI Analysis Failed. Please check your API Key in Settings.',
-    action_recommendation: 'Ensure your Google AI Studio key is active.',
-    sources: [],
-    scanned_article_count: 0,
-    relevant_articles: []
-  };
+    if (data?.success && data?.analysis) {
+      const parsed: GeminiResponse = data.analysis;
+      
+      const sources: NewsSource[] = (parsed.relevant_news_indices || [])
+        .filter(i => i >= 0 && i < slicedArticles.length)
+        .map(i => ({
+          title: slicedArticles[i].title,
+          url: slicedArticles[i].url,
+          source_name: slicedArticles[i].domain,
+          published_at: slicedArticles[i].seendate
+        }));
+
+      return {
+        risk_detected: parsed.risk_level !== 'Low',
+        risk_level: parsed.risk_level,
+        category: determineCategory(parsed.key_risk_factors || []),
+        summary: parsed.summary,
+        action_recommendation: parsed.action_recommendation,
+        key_risk_factors: parsed.key_risk_factors || [],
+        sources,
+        scanned_article_count: slicedArticles.length,
+        relevant_articles: []
+      };
+    }
+
+    // Handle fallback from edge function
+    if (data?.analysis) {
+      return {
+        risk_detected: false,
+        risk_level: data.analysis.risk_level || 'Low',
+        category: 'None',
+        summary: data.analysis.summary || 'Analysis unavailable.',
+        action_recommendation: data.analysis.action_recommendation || 'Try again later.',
+        key_risk_factors: [],
+        sources: [],
+        scanned_article_count: slicedArticles.length,
+        relevant_articles: []
+      };
+    }
+
+    throw new Error('Invalid response from backend');
+  } catch (error) {
+    console.error('Analysis error:', error);
+    return {
+      risk_detected: false,
+      risk_level: 'Low',
+      category: 'None',
+      summary: 'AI Analysis Failed. Please try again later.',
+      action_recommendation: 'Check backend logs for details.',
+      sources: [],
+      scanned_article_count: 0,
+      relevant_articles: []
+    };
+  }
 }
 
 function determineCategory(factors: string[]): RiskAnalysis['category'] {
@@ -185,7 +145,7 @@ export function useRiskAnalysis() {
 
   const analyzeSupplier = useCallback(async (
     supplier: SupplierWithRisk,
-    apiKey: string,
+    _apiKey: string, // No longer needed - key is secure on backend
     onAnalyzing: (id: number) => void,
     onComplete: (id: number, analysis: RiskAnalysis, headlines?: string[]) => void,
     onError: (id: number) => void
@@ -213,7 +173,7 @@ export function useRiskAnalysis() {
         return;
       }
       
-      const analysis = await analyzeWithGemini(articles, supplier.country, supplier.city, supplier.supplierName, apiKey);
+      const analysis = await analyzeWithGemini(articles, supplier.country, supplier.city, supplier.supplierName);
       onComplete(supplier.id, analysis, articles.map(a => a.title));
     } catch (error) {
       console.error('Analysis error:', error);
