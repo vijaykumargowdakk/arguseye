@@ -1,13 +1,15 @@
-import { AlertTriangle, Shield, ExternalLink, Bot, Zap } from 'lucide-react';
+import { AlertTriangle, Shield, ExternalLink, Bot, Zap, FileSearch, ChevronDown, ChevronUp } from 'lucide-react';
 import { SupplierWithRisk } from '@/types/supplier';
 import { Badge } from '@/components/ui/badge';
+import { useState } from 'react';
 
 interface RiskPopupProps {
   supplier: SupplierWithRisk;
 }
 
 export function RiskPopup({ supplier }: RiskPopupProps) {
-  const { riskAnalysis, analysisStatus } = supplier;
+  const { riskAnalysis, analysisStatus, newsHeadlines } = supplier;
+  const [showRawHeadlines, setShowRawHeadlines] = useState(false);
   
   const getRiskBadgeStyle = () => {
     if (!riskAnalysis) return 'bg-muted text-muted-foreground';
@@ -37,7 +39,7 @@ export function RiskPopup({ supplier }: RiskPopupProps) {
   };
 
   return (
-    <div className="min-w-[350px] max-w-[400px] p-4 space-y-3">
+    <div className="min-w-[350px] max-w-[420px] p-4 space-y-3">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
@@ -82,6 +84,55 @@ export function RiskPopup({ supplier }: RiskPopupProps) {
               AI Analysis
             </div>
             <p className="text-sm text-foreground">{riskAnalysis.summary}</p>
+          </div>
+
+          {/* Evidence Chain - Scanned Articles Count */}
+          <div className="bg-secondary/50 rounded-lg p-3">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground mb-2">
+              <FileSearch className="w-3.5 h-3.5" />
+              Evidence Chain
+            </div>
+            <p className="text-xs text-muted-foreground mb-2">
+              Analyzed <span className="font-semibold text-foreground">{riskAnalysis.scanned_article_count || newsHeadlines?.length || 0}</span> articles for this region
+            </p>
+            
+            {/* Relevant Articles with Reasons */}
+            {riskAnalysis.relevant_articles && riskAnalysis.relevant_articles.length > 0 && (
+              <div className="space-y-2 mt-2">
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+                  Articles Detected:
+                </p>
+                {riskAnalysis.relevant_articles.slice(0, 3).map((article, i) => (
+                  <div key={i} className="bg-background/50 rounded p-2 text-xs">
+                    <p className="font-medium text-foreground truncate">{article.title}</p>
+                    <p className="text-muted-foreground mt-0.5 text-[10px]">↳ {article.reason}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Raw Headlines Toggle */}
+            {newsHeadlines && newsHeadlines.length > 0 && (
+              <div className="mt-3">
+                <button
+                  onClick={() => setShowRawHeadlines(!showRawHeadlines)}
+                  className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-primary font-medium hover:text-primary/80 transition-colors"
+                >
+                  {showRawHeadlines ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                  View All Raw Headlines ({newsHeadlines.length})
+                </button>
+                
+                {showRawHeadlines && (
+                  <div className="mt-2 max-h-32 overflow-y-auto space-y-1 bg-background/50 rounded p-2">
+                    {newsHeadlines.map((headline, i) => (
+                      <p key={i} className="text-[10px] text-muted-foreground truncate">
+                        [{i}] {headline}
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Key Risk Factors */}
@@ -168,7 +219,7 @@ export function RiskPopup({ supplier }: RiskPopupProps) {
 }
 
 export function createPopupContent(supplier: SupplierWithRisk): string {
-  const { riskAnalysis, analysisStatus } = supplier;
+  const { riskAnalysis, analysisStatus, newsHeadlines } = supplier;
   
   const criticalityColor: Record<string, string> = {
     'Critical': '#ef4444',
@@ -188,6 +239,8 @@ export function createPopupContent(supplier: SupplierWithRisk): string {
   
   if (analysisStatus === 'complete' && riskAnalysis) {
     const riskColor = riskColors[riskAnalysis.risk_level] || '#22c55e';
+    const scannedCount = riskAnalysis.scanned_article_count || newsHeadlines?.length || 0;
+    
     const factorsHtml = riskAnalysis.key_risk_factors?.length 
       ? `<div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px;">
           ${riskAnalysis.key_risk_factors.slice(0, 4).map(f => 
@@ -195,6 +248,20 @@ export function createPopupContent(supplier: SupplierWithRisk): string {
           ).join('')}
          </div>`
       : '';
+    
+    // Evidence section
+    const relevantArticlesHtml = riskAnalysis.relevant_articles?.length
+      ? `<div style="margin-top: 8px; padding: 8px; background: rgba(255,255,255,0.05); border-radius: 6px;">
+          <p style="font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em; color: #888; margin-bottom: 6px;">📊 Evidence Chain</p>
+          <p style="font-size: 11px; color: #aaa; margin-bottom: 8px;">Analyzed <strong style="color: #fff;">${scannedCount}</strong> articles</p>
+          ${riskAnalysis.relevant_articles.slice(0, 2).map(a => 
+            `<div style="margin-bottom: 6px; padding: 6px; background: rgba(0,0,0,0.3); border-radius: 4px;">
+              <p style="font-size: 11px; color: #fff; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${a.title}</p>
+              <p style="font-size: 10px; color: #888; margin: 2px 0 0 0;">↳ ${a.reason}</p>
+            </div>`
+          ).join('')}
+         </div>`
+      : `<p style="font-size: 11px; color: #888; margin-top: 8px;">📊 Analyzed ${scannedCount} articles for this region</p>`;
     
     const sourcesHtml = riskAnalysis.sources?.length
       ? `<div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #333;">
@@ -214,6 +281,7 @@ export function createPopupContent(supplier: SupplierWithRisk): string {
           ${riskAnalysis.category !== 'None' ? `<span style="font-size: 10px; color: #888;">(${riskAnalysis.category})</span>` : ''}
         </div>
         <p style="font-size: 12px; color: #ccc; margin: 0 0 8px 0;">${riskAnalysis.summary}</p>
+        ${relevantArticlesHtml}
         <div style="background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.2); border-radius: 6px; padding: 8px; margin-top: 8px;">
           <p style="font-size: 10px; color: #22c55e; margin: 0 0 4px 0; font-weight: 500;">Recommendation</p>
           <p style="font-size: 11px; color: #fff; margin: 0;">${riskAnalysis.action_recommendation}</p>
@@ -229,7 +297,7 @@ export function createPopupContent(supplier: SupplierWithRisk): string {
   }
 
   return `
-    <div style="min-width: 280px; max-width: 350px; font-family: system-ui, sans-serif;">
+    <div style="min-width: 280px; max-width: 380px; font-family: system-ui, sans-serif;">
       <h3 style="font-weight: 600; font-size: 14px; margin: 0 0 4px 0; color: #fff;">${supplier.supplierName}</h3>
       <p style="font-size: 12px; color: #888; margin: 0 0 8px 0;">${supplier.city}, ${supplier.country}</p>
       <div style="display: flex; align-items: center; gap: 10px; font-size: 12px;">

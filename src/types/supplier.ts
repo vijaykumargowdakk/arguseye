@@ -22,6 +22,11 @@ export interface Supplier {
   lon?: number;
 }
 
+export interface RelevantArticle {
+  title: string;
+  reason: string;
+}
+
 export interface RiskAnalysis {
   risk_detected: boolean;
   risk_level: RiskLevel;
@@ -30,6 +35,8 @@ export interface RiskAnalysis {
   action_recommendation: string;
   key_risk_factors?: string[];
   sources?: NewsSource[];
+  scanned_article_count?: number;
+  relevant_articles?: RelevantArticle[];
 }
 
 export interface SupplierWithRisk extends Supplier {
