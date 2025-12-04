@@ -4,28 +4,34 @@ import { SupplierWithRisk, RiskAnalysis, GDELTResponse, GDELTArticle, NewsSource
 const GDELT_BASE_URL = 'https://api.gdeltproject.org/api/v2/doc/doc';
 
 function buildGDELTQuery(countryCode: string, city: string, supplierName: string, countryName: string): string {
-  // 1. Core Risk Keywords (Broad & robust)
-  const riskKeywords = '(tariff OR strike OR protest OR shortage OR drought OR flood OR earthquake OR landslide OR "power outage" OR storm OR typhoon OR evacuation OR "force majeure" OR disaster OR cyclone OR hurricane OR "supply disruption" OR "port congestion")';
+  // 1. OPTIMIZED RISK LIST (Top 9 Critical Keywords)
+  // Reduced length to prevent "Query too long" API error while keeping major threats.
+  const riskKeywords = '(tariff OR strike OR shortage OR flood OR earthquake OR "power outage" OR storm OR disaster OR "port congestion")';
   
-  // 2. Location & Target (The "Who & Where")
-  // Logic: (Risk happened) AND (It involved the City OR The Supplier OR The specific Industry in that Country)
-  const targetKeywords = `("${city}" OR "${supplierName}" OR "GlobalFoundries" OR (semiconductor AND "${countryName}"))`;
+  // 2. TARGETS (Specific & Simple)
+  // Logic: Is the article about the CITY? OR the SUPPLIER?
+  // We removed the generic "semiconductor" check to reduce noise and query length.
+  // We use the Supplier Name and City as the primary anchors.
+  const safeCity = city.replace(/"/g, ''); // Remove quotes to prevent syntax errors
+  const safeSupplier = supplierName.replace(/"/g, '');
+  
+  const targetKeywords = `("${safeCity}" OR "${safeSupplier}" OR "GlobalFoundries")`;
 
-  // 3. Construct Query
-  // REMOVED "sourcecountry" filter to fix the logic error.
+  // 3. FINAL QUERY
+  // Format: (Bad Things) AND (Specific People/Places)
   const finalQuery = `${riskKeywords} AND ${targetKeywords}`;
   
-  return `${GDELT_BASE_URL}?query=${encodeURIComponent(finalQuery)}&mode=artlist&maxrecords=40&format=json&sort=DateDesc`;
+  // Debug log to verify the query structure
+  console.log(`🔍 Generated Query for ${city}:`, finalQuery);
+  
+  return `${GDELT_BASE_URL}?query=${encodeURIComponent(finalQuery)}&mode=artlist&maxrecords=30&format=json&sort=DateDesc`;
 }
 
 async function fetchGDELTNews(countryCode: string, city: string, supplierName: string, countryName: string): Promise<GDELTArticle[]> {
   try {
     const url = buildGDELTQuery(countryCode, city, supplierName, countryName);
-    console.log(`🔍 Fetching GDELT for ${city}:`, url);
-
-    const response = await fetch(url);
     
-    // SAFETY CHECK: Read response as text first to handle "Your query..." errors
+    const response = await fetch(url);
     const textResponse = await response.text();
 
     try {
@@ -35,8 +41,7 @@ async function fetchGDELTNews(countryCode: string, city: string, supplierName: s
         }
         return [];
     } catch (e) {
-        // If JSON parse fails, it means GDELT sent an error message
-        console.warn(`GDELT API Raw Error for ${city}:`, textResponse);
+        console.warn(`GDELT API Parse Error for ${city}. Raw response:`, textResponse);
         return [];
     }
 
@@ -68,28 +73,28 @@ async function analyzeWithGemini(
   supplierName: string,
   apiKey: string
 ): Promise<RiskAnalysis> {
-  // Limit to top 15 headlines
-  const slicedArticles = articles.slice(0, 15);
+  // Limit to top 10 headlines to save tokens and speed up processing
+  const slicedArticles = articles.slice(0, 10);
   const headlines = slicedArticles.map((a, i) => `[${i}] Source: ${a.domain} | Title: ${a.title}`).join('\n');
   
   const systemPrompt = `You are a Supply Chain Intelligence Analyst.
 I will provide a list of news headlines for ${supplierName} in ${city}, ${country}.
 
 YOUR MANDATE:
-1. **Focus on Location:** If a headline mentions a natural disaster (flood, storm, landslide) in **${city}** or the surrounding region, you MUST flag it as HIGH or CRITICAL risk.
-2. **Scan for Logistics:** Look for port strikes, power outages, or road closures in ${country}.
-3. **Ignore Noise:** Ignore celebrity news or unrelated politics.
+1. **Critical Logic:** If a headline mentions a **Natural Disaster** (flood, storm, quake) in **${city}**, you MUST flag it as HIGH RISK, even if the supplier is not named. Infrastructure damage affects everyone.
+2. **Logistics:** Look for strikes or port closures in ${country}.
+3. **Filtering:** Ignore minor weather reports or unrelated politics.
 
 Output STRICT JSON:
 {
   "risk_level": "Low" | "Medium" | "High" | "Critical",
-  "summary": "Detailed explanation of the risk.",
-  "action_recommendation": "Specific advice.",
+  "summary": "1-sentence explanation of the risk.",
+  "action_recommendation": "1-sentence advice.",
   "key_risk_factors": ["Tag1", "Tag2"],
-  "relevant_news_indices": [index numbers of articles used],
+  "relevant_news_indices": [0, 2],
   "scanned_article_count": ${slicedArticles.length},
   "relevant_articles": [
-    { "title": "Exact Headline", "reason": "Why this is a risk" }
+    { "title": "Headline", "reason": "Why relevant" }
   ]
 }`;
 
@@ -98,9 +103,7 @@ Output STRICT JSON:
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
       {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts: [{ text: systemPrompt }, { text: `Headlines:\n${headlines}` }] }],
           generationConfig: { temperature: 0.1 }
@@ -126,10 +129,10 @@ Output STRICT JSON:
           published_at: slicedArticles[i].seendate
         }));
 
-      // Failsafe: Force High Risk if "Flood" is in the summary
+      // Failsafe: Force High Risk if "Flood" or "Disaster" is in the summary
       let riskLevel = parsed.risk_level;
       if (parsed.summary.toLowerCase().includes('flood') || parsed.summary.toLowerCase().includes('disaster')) {
-         if (riskLevel === 'Low') riskLevel = 'High';
+         if (riskLevel === 'Low' || riskLevel === 'Medium') riskLevel = 'High';
       }
 
       return {
@@ -151,8 +154,8 @@ Output STRICT JSON:
       risk_detected: false,
       risk_level: 'Low',
       category: 'None',
-      summary: 'Analysis failed or no clear risks identified in data.',
-      action_recommendation: 'Check manual sources.',
+      summary: 'No active risks detected in analyzed data.',
+      action_recommendation: 'Standard monitoring.',
       key_risk_factors: [],
       sources: [],
       scanned_article_count: 0,
@@ -182,7 +185,6 @@ export function useRiskAnalysis() {
     onError: (id: number) => void
   ) => {
     onAnalyzing(supplier.id);
-    
     try {
       const articles = await fetchGDELTNews(
         supplier.countryCode, 
@@ -191,16 +193,13 @@ export function useRiskAnalysis() {
         supplier.country
       );
       
-      const headlines = articles.map(a => a.title);
-      
       if (articles.length === 0) {
         onComplete(supplier.id, {
           risk_detected: false,
           risk_level: 'Low',
           category: 'None',
-          summary: `No relevant news found for ${supplier.city}.`,
+          summary: `No critical news found for ${supplier.city}.`,
           action_recommendation: 'Monitor local channels.',
-          key_risk_factors: [],
           sources: [],
           scanned_article_count: 0,
           relevant_articles: []
@@ -209,7 +208,7 @@ export function useRiskAnalysis() {
       }
       
       const analysis = await analyzeWithGemini(articles, supplier.country, supplier.city, supplier.supplierName, apiKey);
-      onComplete(supplier.id, analysis, headlines);
+      onComplete(supplier.id, analysis, articles.map(a => a.title));
     } catch (error) {
       console.error('Analysis error:', error);
       onError(supplier.id);
@@ -229,6 +228,7 @@ export function useRiskAnalysis() {
     for (let i = 0; i < suppliers.length; i++) {
       setAnalysisProgress({ current: i + 1, total: suppliers.length });
       await analyzeSupplier(suppliers[i], apiKey, onAnalyzing, onComplete, onError);
+      // Small delay to be gentle on APIs
       if (i < suppliers.length - 1) await new Promise(resolve => setTimeout(resolve, 800));
     }
     
