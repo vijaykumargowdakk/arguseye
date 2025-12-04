@@ -1,11 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { SupplierWithRisk } from '@/types/supplier';
 import { cn } from '@/lib/utils';
 
-// Fix for default marker icons in Leaflet with bundlers
+// Fix for default marker icons
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
@@ -18,7 +18,7 @@ function createCustomIcon(color: string, pulse: boolean = false): L.DivIcon {
     className: 'custom-marker',
     html: `
       <div style="position: relative;">
-        ${pulse ? `<div style="position: absolute; inset: 0; border-radius: 50%; animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite; background: ${color}; opacity: 0.4;"></div>` : ''}
+        ${pulse ? `<div style="position: absolute; inset: -4px; border-radius: 50%; animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite; background: ${color}; opacity: 0.4;"></div>` : ''}
         <div style="width: 16px; height: 16px; border-radius: 50%; border: 2px solid white; box-shadow: 0 4px 6px rgba(0,0,0,0.3); background: ${color};"></div>
       </div>
     `,
@@ -50,17 +50,14 @@ function getMarkerIcon(supplier: SupplierWithRisk): L.DivIcon {
   return createCustomIcon('#6b7280');
 }
 
-interface MapCenterProps {
-  center: [number, number];
-  zoom: number;
-}
-
-function MapCenter({ center, zoom }: MapCenterProps) {
+function FlyToLocation({ center, zoom }: { center: [number, number]; zoom: number }) {
   const map = useMap();
   
   useEffect(() => {
-    map.flyTo(center, zoom, { duration: 0.5 });
-  }, [map, center, zoom]);
+    if (center && center[0] && center[1]) {
+      map.flyTo(center, zoom, { duration: 0.5 });
+    }
+  }, [map, center[0], center[1], zoom]);
   
   return null;
 }
@@ -72,6 +69,8 @@ interface SupplierMapProps {
 }
 
 export function SupplierMap({ suppliers, selectedSupplier, onMarkerClick }: SupplierMapProps) {
+  const [mapReady, setMapReady] = useState(false);
+  
   const center: [number, number] = selectedSupplier?.lat && selectedSupplier?.lon
     ? [selectedSupplier.lat, selectedSupplier.lon]
     : [30, 0];
@@ -82,18 +81,19 @@ export function SupplierMap({ suppliers, selectedSupplier, onMarkerClick }: Supp
   return (
     <div className="flex-1 relative">
       <MapContainer
-        center={center}
-        zoom={zoom}
+        center={[30, 0]}
+        zoom={2}
         className="w-full h-full"
         zoomControl={true}
         scrollWheelZoom={true}
+        whenReady={() => setMapReady(true)}
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         
-        <MapCenter center={center} zoom={zoom} />
+        {mapReady && <FlyToLocation center={center} zoom={zoom} />}
         
         {validSuppliers.map(supplier => (
           <Marker
@@ -115,34 +115,34 @@ export function SupplierMap({ suppliers, selectedSupplier, onMarkerClick }: Supp
                   <span className="text-muted-foreground">{supplier.category}</span>
                   <span className={cn(
                     'font-medium',
-                    supplier.criticality === 'Critical' && 'text-destructive',
-                    supplier.criticality === 'High' && 'text-accent',
-                    supplier.criticality === 'Medium' && 'text-primary',
-                    supplier.criticality === 'Low' && 'text-muted-foreground'
+                    supplier.criticality === 'Critical' && 'text-red-600',
+                    supplier.criticality === 'High' && 'text-orange-500',
+                    supplier.criticality === 'Medium' && 'text-green-600',
+                    supplier.criticality === 'Low' && 'text-gray-500'
                   )}>
                     {supplier.criticality}
                   </span>
                 </div>
                 
                 {supplier.analysisStatus === 'complete' && supplier.riskAnalysis && (
-                  <div className="border-t border-border pt-2 mt-2">
+                  <div className="border-t pt-2 mt-2">
                     <div className={cn(
                       'text-xs font-medium mb-1',
-                      supplier.riskAnalysis.risk_level === 'Critical' && 'text-destructive',
-                      supplier.riskAnalysis.risk_level === 'High' && 'text-destructive',
-                      supplier.riskAnalysis.risk_level === 'Medium' && 'text-accent',
-                      supplier.riskAnalysis.risk_level === 'Low' && 'text-primary'
+                      supplier.riskAnalysis.risk_level === 'Critical' && 'text-red-600',
+                      supplier.riskAnalysis.risk_level === 'High' && 'text-red-600',
+                      supplier.riskAnalysis.risk_level === 'Medium' && 'text-orange-500',
+                      supplier.riskAnalysis.risk_level === 'Low' && 'text-green-600'
                     )}>
                       {supplier.riskAnalysis.risk_detected ? `⚠️ ${supplier.riskAnalysis.risk_level} Risk` : '✓ Secure'}
                     </div>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-gray-600">
                       {supplier.riskAnalysis.summary}
                     </p>
                   </div>
                 )}
                 
                 {supplier.analysisStatus === 'analyzing' && (
-                  <div className="text-xs text-accent animate-pulse">
+                  <div className="text-xs text-orange-500 animate-pulse">
                     Analyzing risks...
                   </div>
                 )}
