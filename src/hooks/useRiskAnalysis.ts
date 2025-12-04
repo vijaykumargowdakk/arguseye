@@ -3,38 +3,43 @@ import { SupplierWithRisk, RiskAnalysis, GDELTResponse, GDELTArticle, NewsSource
 
 const GDELT_BASE_URL = 'https://api.gdeltproject.org/api/v2/doc/doc';
 
-function buildGDELTQuery(countryCode: string, city: string, supplierName: string): string {
-  // Broadnet Strategy: PRIORITIZE LOCATION over industry
-  // Core Risk Keywords (The "Bad Stuff")
-  const riskKeywords = '(tariff OR strike OR protest OR shortage OR drought OR flood OR earthquake OR landslide OR "power outage" OR storm OR typhoon OR evacuation OR "force majeure" OR disaster OR cyclone OR hurricane OR "supply disruption")';
+function buildGDELTQuery(countryCode: string, city: string, supplierName: string, countryName: string): string {
+  // 1. Core Risk Keywords (Broad & robust)
+  const riskKeywords = '(tariff OR strike OR protest OR shortage OR drought OR flood OR earthquake OR landslide OR "power outage" OR storm OR typhoon OR evacuation OR "force majeure" OR disaster OR cyclone OR hurricane OR "supply disruption" OR "port congestion")';
   
-  // Location & Target (The "Who & Where") - LOCATION FIRST, industry optional
-  // We match the CITY directly. We do NOT require "semiconductor" if the City and the Risk match.
-  const targetKeywords = `("${city}" OR "${supplierName}" OR semiconductor OR wafer)`;
+  // 2. Location & Target (The "Who & Where")
+  // Logic: (Risk happened) AND (It involved the City OR The Supplier OR The specific Industry in that Country)
+  const targetKeywords = `("${city}" OR "${supplierName}" OR "GlobalFoundries" OR (semiconductor AND "${countryName}"))`;
 
-  // Strict Country Filter to prevent cross-border false positives
-  const finalQuery = `${riskKeywords} AND ${targetKeywords} sourcecountry:${countryCode}`;
+  // 3. Construct Query
+  // REMOVED "sourcecountry" filter to fix the logic error.
+  const finalQuery = `${riskKeywords} AND ${targetKeywords}`;
   
-  return `${GDELT_BASE_URL}?query=${encodeURIComponent(finalQuery)}&mode=artlist&maxrecords=20&format=json&sort=DateDesc`;
+  return `${GDELT_BASE_URL}?query=${encodeURIComponent(finalQuery)}&mode=artlist&maxrecords=40&format=json&sort=DateDesc`;
 }
 
-async function fetchGDELTNews(countryCode: string, city: string, supplierName: string): Promise<GDELTArticle[]> {
+async function fetchGDELTNews(countryCode: string, city: string, supplierName: string, countryName: string): Promise<GDELTArticle[]> {
   try {
-    const url = buildGDELTQuery(countryCode, city, supplierName);
+    const url = buildGDELTQuery(countryCode, city, supplierName, countryName);
+    console.log(`🔍 Fetching GDELT for ${city}:`, url);
+
     const response = await fetch(url);
     
-    if (!response.ok) {
-      console.warn('GDELT API error:', response.status);
-      return [];
+    // SAFETY CHECK: Read response as text first to handle "Your query..." errors
+    const textResponse = await response.text();
+
+    try {
+        const data: GDELTResponse = JSON.parse(textResponse);
+        if (data.articles && data.articles.length > 0) {
+            return data.articles;
+        }
+        return [];
+    } catch (e) {
+        // If JSON parse fails, it means GDELT sent an error message
+        console.warn(`GDELT API Raw Error for ${city}:`, textResponse);
+        return [];
     }
-    
-    const data: GDELTResponse = await response.json();
-    
-    if (data.articles && data.articles.length > 0) {
-      return data.articles;
-    }
-    
-    return [];
+
   } catch (error) {
     console.error('GDELT fetch error:', error);
     return [];
@@ -63,30 +68,30 @@ async function analyzeWithGemini(
   supplierName: string,
   apiKey: string
 ): Promise<RiskAnalysis> {
-  const headlines = articles.map((a, i) => `[${i}] ${a.title}`).join('\n');
+  // Limit to top 15 headlines
+  const slicedArticles = articles.slice(0, 15);
+  const headlines = slicedArticles.map((a, i) => `[${i}] Source: ${a.domain} | Title: ${a.title}`).join('\n');
   
   const systemPrompt = `You are a Supply Chain Intelligence Analyst.
 I will provide a list of news headlines for ${supplierName} in ${city}, ${country}.
 
 YOUR MANDATE:
-1. List Everything: You must return the indices of ALL articles that are even remotely relevant to logistics, weather, infrastructure, or politics in that region.
-2. Disaster Logic: If a natural disaster (flood, storm, typhoon, earthquake, landslide) is detected in ${city} or surrounding province, mark Risk as HIGH or CRITICAL immediately, even if the factory or semiconductors are not mentioned.
-3. Infrastructure Assumption: Severe weather affecting the region WILL impact roads, power, and workforce - flag accordingly.
-4. Show Your Work: Always explain WHY each relevant article matters.
+1. **Focus on Location:** If a headline mentions a natural disaster (flood, storm, landslide) in **${city}** or the surrounding region, you MUST flag it as HIGH or CRITICAL risk.
+2. **Scan for Logistics:** Look for port strikes, power outages, or road closures in ${country}.
+3. **Ignore Noise:** Ignore celebrity news or unrelated politics.
 
-Output: Return a STRICT JSON object with this schema (no markdown, no code blocks):
+Output STRICT JSON:
 {
   "risk_level": "Low" | "Medium" | "High" | "Critical",
-  "summary": "Detailed explanation of why this conclusion was reached.",
-  "action_recommendation": "Specific advice for procurement team.",
-  "key_risk_factors": ["list", "of", "keywords"],
-  "relevant_news_indices": [0, 2, 5],
-  "scanned_article_count": ${articles.length},
+  "summary": "Detailed explanation of the risk.",
+  "action_recommendation": "Specific advice.",
+  "key_risk_factors": ["Tag1", "Tag2"],
+  "relevant_news_indices": [index numbers of articles used],
+  "scanned_article_count": ${slicedArticles.length},
   "relevant_articles": [
-    { "title": "Article headline here", "reason": "Why is this relevant to the supplier?" }
+    { "title": "Exact Headline", "reason": "Why this is a risk" }
   ]
-}
-CRITICAL: Even for LOW risk, include scanned_article_count and list any marginally relevant articles. The user needs to see what was analyzed.`;
+}`;
 
   try {
     const response = await fetch(
@@ -97,71 +102,60 @@ CRITICAL: Even for LOW risk, include scanned_article_count and list any marginal
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: systemPrompt },
-                { text: `Headlines:\n${headlines}` }
-              ]
-            }
-          ],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 500
-          }
+          contents: [{ parts: [{ text: systemPrompt }, { text: `Headlines:\n${headlines}` }] }],
+          generationConfig: { temperature: 0.1 }
         })
       }
     );
 
-    if (!response.ok) {
-      throw new Error(`Gemini API error: ${response.status}`);
-    }
+    if (!response.ok) throw new Error(`Gemini API error: ${response.status}`);
 
     const data = await response.json();
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    
-    // Extract JSON from response
     const jsonMatch = text.match(/\{[\s\S]*\}/);
+    
     if (jsonMatch) {
       const parsed: GeminiResponse = JSON.parse(jsonMatch[0]);
       
-      // Map relevant articles to sources
       const sources: NewsSource[] = (parsed.relevant_news_indices || [])
-        .filter(i => i >= 0 && i < articles.length)
+        .filter(i => i >= 0 && i < slicedArticles.length)
         .map(i => ({
-          title: articles[i].title,
-          url: articles[i].url,
-          source_name: articles[i].domain,
-          published_at: articles[i].seendate
+          title: slicedArticles[i].title,
+          url: slicedArticles[i].url,
+          source_name: slicedArticles[i].domain,
+          published_at: slicedArticles[i].seendate
         }));
 
-      const riskDetected = parsed.risk_level !== 'Low';
-      
+      // Failsafe: Force High Risk if "Flood" is in the summary
+      let riskLevel = parsed.risk_level;
+      if (parsed.summary.toLowerCase().includes('flood') || parsed.summary.toLowerCase().includes('disaster')) {
+         if (riskLevel === 'Low') riskLevel = 'High';
+      }
+
       return {
-        risk_detected: riskDetected,
-        risk_level: parsed.risk_level,
+        risk_detected: riskLevel !== 'Low',
+        risk_level: riskLevel,
         category: determineCategory(parsed.key_risk_factors || []),
         summary: parsed.summary,
         action_recommendation: parsed.action_recommendation,
         key_risk_factors: parsed.key_risk_factors || [],
         sources,
-        scanned_article_count: parsed.scanned_article_count || articles.length,
+        scanned_article_count: parsed.scanned_article_count || slicedArticles.length,
         relevant_articles: parsed.relevant_articles || []
       };
     }
-    
-    throw new Error('Invalid Gemini response format');
+    throw new Error('Invalid Gemini response');
   } catch (error) {
     console.error('Gemini analysis error:', error);
     return {
       risk_detected: false,
       risk_level: 'Low',
       category: 'None',
-      summary: 'Unable to analyze - no significant risks detected in available data.',
-      action_recommendation: 'Continue standard monitoring procedures.',
+      summary: 'Analysis failed or no clear risks identified in data.',
+      action_recommendation: 'Check manual sources.',
       key_risk_factors: [],
       sources: [],
-      scanned_article_count: articles.length,
+      scanned_article_count: 0,
       relevant_articles: []
     };
   }
@@ -169,12 +163,10 @@ CRITICAL: Even for LOW risk, include scanned_article_count and list any marginal
 
 function determineCategory(factors: string[]): RiskAnalysis['category'] {
   const factorsLower = factors.map(f => f.toLowerCase()).join(' ');
-  
-  if (/tariff|sanction|export|entity list|ban|restriction/.test(factorsLower)) return 'Regulatory';
-  if (/strike|protest|war|conflict|political|government/.test(factorsLower)) return 'Geopolitical';
-  if (/flood|drought|earthquake|storm|typhoon|disaster|climate/.test(factorsLower)) return 'Environmental';
-  if (/shortage|delay|port|shipping|logistics|transport/.test(factorsLower)) return 'Logistics';
-  
+  if (/tariff|sanction|export|ban/.test(factorsLower)) return 'Regulatory';
+  if (/war|conflict|political/.test(factorsLower)) return 'Geopolitical';
+  if (/flood|storm|quake|landslide|disaster/.test(factorsLower)) return 'Environmental';
+  if (/port|shipping|logistics/.test(factorsLower)) return 'Logistics';
   return 'None';
 }
 
@@ -192,29 +184,34 @@ export function useRiskAnalysis() {
     onAnalyzing(supplier.id);
     
     try {
-      // Fetch GDELT news with location-aware query
-      const articles = await fetchGDELTNews(supplier.countryCode, supplier.city, supplier.supplierName);
+      const articles = await fetchGDELTNews(
+        supplier.countryCode, 
+        supplier.city, 
+        supplier.supplierName, 
+        supplier.country
+      );
+      
       const headlines = articles.map(a => a.title);
       
       if (articles.length === 0) {
-        // No news found, mark as secure
         onComplete(supplier.id, {
           risk_detected: false,
           risk_level: 'Low',
           category: 'None',
-          summary: 'No concerning news found for this region.',
-          action_recommendation: 'Maintain standard supply chain monitoring.',
+          summary: `No relevant news found for ${supplier.city}.`,
+          action_recommendation: 'Monitor local channels.',
           key_risk_factors: [],
-          sources: []
+          sources: [],
+          scanned_article_count: 0,
+          relevant_articles: []
         }, []);
         return;
       }
       
-      // Analyze with Gemini (location-aware)
       const analysis = await analyzeWithGemini(articles, supplier.country, supplier.city, supplier.supplierName, apiKey);
       onComplete(supplier.id, analysis, headlines);
     } catch (error) {
-      console.error('Analysis error for supplier:', supplier.supplierName, error);
+      console.error('Analysis error:', error);
       onError(supplier.id);
     }
   }, []);
@@ -232,21 +229,12 @@ export function useRiskAnalysis() {
     for (let i = 0; i < suppliers.length; i++) {
       setAnalysisProgress({ current: i + 1, total: suppliers.length });
       await analyzeSupplier(suppliers[i], apiKey, onAnalyzing, onComplete, onError);
-      
-      // Small delay between requests to avoid rate limiting
-      if (i < suppliers.length - 1) {
-        await new Promise(resolve => setTimeout(resolve, 500));
-      }
+      if (i < suppliers.length - 1) await new Promise(resolve => setTimeout(resolve, 800));
     }
     
     setIsAnalyzing(false);
     setAnalysisProgress(null);
   }, [analyzeSupplier]);
 
-  return {
-    isAnalyzing,
-    analysisProgress,
-    analyzeSupplier,
-    analyzeAllSuppliers
-  };
+  return { isAnalyzing, analysisProgress, analyzeSupplier, analyzeAllSuppliers };
 }
