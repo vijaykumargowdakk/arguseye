@@ -4,16 +4,18 @@ import { SupplierWithRisk, RiskAnalysis, GDELTResponse, GDELTArticle, NewsSource
 const GDELT_BASE_URL = 'https://api.gdeltproject.org/api/v2/doc/doc';
 
 function buildGDELTQuery(countryCode: string, city: string, supplierName: string): string {
-  // Broadnet Strategy: Capture physical risks (location-based) OR industry risks (sector-based)
-  const riskKeywords = '(tariff OR strike OR protest OR shortage OR "export control" OR drought OR flood OR earthquake OR landslide OR "power outage" OR storm OR typhoon OR evacuation OR sanction OR "entity list" OR disaster OR cyclone OR hurricane)';
+  // Broadnet Strategy: PRIORITIZE LOCATION over industry
+  // Core Risk Keywords (The "Bad Stuff")
+  const riskKeywords = '(tariff OR strike OR protest OR shortage OR drought OR flood OR earthquake OR landslide OR "power outage" OR storm OR typhoon OR evacuation OR "force majeure" OR disaster OR cyclone OR hurricane OR "supply disruption")';
   
-  // CRITICAL: Search for City OR Supplier Name OR Industry keywords
-  const targetKeywords = `("${city}" OR "${supplierName}" OR semiconductor OR silicon OR wafer OR chip OR foundry OR "supply chain")`;
-  
-  // Logic: (Bad Thing happened) AND (It involved the City OR the Supplier OR the Industry)
+  // Location & Target (The "Who & Where") - LOCATION FIRST, industry optional
+  // We match the CITY directly. We do NOT require "semiconductor" if the City and the Risk match.
+  const targetKeywords = `("${city}" OR "${supplierName}" OR semiconductor OR wafer)`;
+
+  // Strict Country Filter to prevent cross-border false positives
   const finalQuery = `${riskKeywords} AND ${targetKeywords} sourcecountry:${countryCode}`;
   
-  return `${GDELT_BASE_URL}?query=${encodeURIComponent(finalQuery)}&mode=artlist&maxrecords=15&format=json&sort=DateDesc`;
+  return `${GDELT_BASE_URL}?query=${encodeURIComponent(finalQuery)}&mode=artlist&maxrecords=20&format=json&sort=DateDesc`;
 }
 
 async function fetchGDELTNews(countryCode: string, city: string, supplierName: string): Promise<GDELTArticle[]> {
@@ -39,12 +41,19 @@ async function fetchGDELTNews(countryCode: string, city: string, supplierName: s
   }
 }
 
+interface RelevantArticle {
+  title: string;
+  reason: string;
+}
+
 interface GeminiResponse {
   risk_level: 'Low' | 'Medium' | 'High' | 'Critical';
   summary: string;
   action_recommendation: string;
   key_risk_factors: string[];
   relevant_news_indices: number[];
+  scanned_article_count: number;
+  relevant_articles: RelevantArticle[];
 }
 
 async function analyzeWithGemini(
@@ -56,23 +65,28 @@ async function analyzeWithGemini(
 ): Promise<RiskAnalysis> {
   const headlines = articles.map((a, i) => `[${i}] ${a.title}`).join('\n');
   
-  const systemPrompt = `You are a Supply Chain Risk Intelligence Officer.
-I am sending you news headlines related to ${supplierName} located in ${city}, ${country}.
+  const systemPrompt = `You are a Supply Chain Intelligence Analyst.
+I will provide a list of news headlines for ${supplierName} in ${city}, ${country}.
 
-CRITICAL INSTRUCTIONS:
-- Location Relevance: If a headline mentions a natural disaster (flood, storm, landslide, typhoon, earthquake, drought) in ${city} or the surrounding province/region, you MUST flag it as HIGH or CRITICAL RISK, even if the article does not mention semiconductors or manufacturing.
-- Infrastructure Logic: Assume that severe weather or disasters affecting the region will impact logistics (roads, ports), power supply, and workforce availability, which are critical for any supplier operations.
-- Geopolitical Risks: Tariffs, sanctions, export controls, or political instability affecting ${country} should be flagged appropriately.
+YOUR MANDATE:
+1. List Everything: You must return the indices of ALL articles that are even remotely relevant to logistics, weather, infrastructure, or politics in that region.
+2. Disaster Logic: If a natural disaster (flood, storm, typhoon, earthquake, landslide) is detected in ${city} or surrounding province, mark Risk as HIGH or CRITICAL immediately, even if the factory or semiconductors are not mentioned.
+3. Infrastructure Assumption: Severe weather affecting the region WILL impact roads, power, and workforce - flag accordingly.
+4. Show Your Work: Always explain WHY each relevant article matters.
 
 Output: Return a STRICT JSON object with this schema (no markdown, no code blocks):
 {
   "risk_level": "Low" | "Medium" | "High" | "Critical",
-  "summary": "Specific details about the threat (e.g., 'Heavy flooding in ${city} has damaged roads near industrial zones').",
-  "action_recommendation": "Specific advice (e.g., 'Verify route accessibility with local logistics provider').",
+  "summary": "Detailed explanation of why this conclusion was reached.",
+  "action_recommendation": "Specific advice for procurement team.",
   "key_risk_factors": ["list", "of", "keywords"],
-  "relevant_news_indices": [0, 2]
+  "relevant_news_indices": [0, 2, 5],
+  "scanned_article_count": ${articles.length},
+  "relevant_articles": [
+    { "title": "Article headline here", "reason": "Why is this relevant to the supplier?" }
+  ]
 }
-Critical: If the risk is LOW, return an empty list for relevant_news_indices. If HIGH or CRITICAL, you MUST identify which article indices justify that rating.`;
+CRITICAL: Even for LOW risk, include scanned_article_count and list any marginally relevant articles. The user needs to see what was analyzed.`;
 
   try {
     const response = await fetch(
@@ -130,7 +144,9 @@ Critical: If the risk is LOW, return an empty list for relevant_news_indices. If
         summary: parsed.summary,
         action_recommendation: parsed.action_recommendation,
         key_risk_factors: parsed.key_risk_factors || [],
-        sources
+        sources,
+        scanned_article_count: parsed.scanned_article_count || articles.length,
+        relevant_articles: parsed.relevant_articles || []
       };
     }
     
@@ -144,7 +160,9 @@ Critical: If the risk is LOW, return an empty list for relevant_news_indices. If
       summary: 'Unable to analyze - no significant risks detected in available data.',
       action_recommendation: 'Continue standard monitoring procedures.',
       key_risk_factors: [],
-      sources: []
+      sources: [],
+      scanned_article_count: articles.length,
+      relevant_articles: []
     };
   }
 }
