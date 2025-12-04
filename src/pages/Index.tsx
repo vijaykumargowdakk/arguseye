@@ -2,7 +2,6 @@ import { useState, useCallback } from 'react';
 import { TopBar } from '@/components/TopBar';
 import { Sidebar } from '@/components/Sidebar';
 import { SupplierMap } from '@/components/SupplierMap';
-import { SettingsModal } from '@/components/SettingsModal';
 import { UploadModal } from '@/components/UploadModal';
 import { useSuppliers } from '@/hooks/useSuppliers';
 import { useRiskAnalysis } from '@/hooks/useRiskAnalysis';
@@ -12,11 +11,10 @@ import { useToast } from '@/hooks/use-toast';
 
 export default function Index() {
   const { toast } = useToast();
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [selectedSupplier, setSelectedSupplier] = useState<SupplierWithRisk | null>(null);
   
-  const { apiKey, setApiKey, hasApiKey } = useApiKey();
+  const { apiKey } = useApiKey();
   const { 
     suppliers, 
     isLoading: isUploading, 
@@ -34,16 +32,6 @@ export default function Index() {
   }, []);
 
   const handleAnalyzeAll = useCallback(async () => {
-    if (!hasApiKey) {
-      setIsSettingsOpen(true);
-      toast({
-        title: 'API Key Required',
-        description: 'Please enter your Gemini API key to analyze suppliers.',
-        variant: 'destructive'
-      });
-      return;
-    }
-
     toast({
       title: 'Starting Analysis',
       description: `Analyzing ${suppliers.length} suppliers for supply chain risks...`,
@@ -68,7 +56,7 @@ export default function Index() {
         ? `Found ${riskCount} suppliers with elevated risk levels.`
         : 'No significant risks detected across your supply chain.',
     });
-  }, [hasApiKey, apiKey, suppliers, analyzeAllSuppliers, setSupplierAnalyzing, updateSupplierRisk, setSupplierError, toast]);
+  }, [apiKey, suppliers, analyzeAllSuppliers, setSupplierAnalyzing, updateSupplierRisk, setSupplierError, toast]);
 
   const handleFileUpload = useCallback(async (file: File) => {
     await parseCSV(file);
@@ -82,10 +70,8 @@ export default function Index() {
     <div className="h-screen flex flex-col bg-background overflow-hidden">
       <TopBar
         onUploadClick={() => setIsUploadOpen(true)}
-        onSettingsClick={() => setIsSettingsOpen(true)}
         onAnalyzeClick={handleAnalyzeAll}
         isAnalyzing={isAnalyzing}
-        hasApiKey={hasApiKey}
         supplierCount={suppliers.length}
       />
       
@@ -104,13 +90,6 @@ export default function Index() {
           onMarkerClick={handleSupplierSelect}
         />
       </div>
-      
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        apiKey={apiKey}
-        onApiKeyChange={setApiKey}
-      />
       
       <UploadModal
         isOpen={isUploadOpen}

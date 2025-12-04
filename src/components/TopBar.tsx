@@ -1,21 +1,17 @@
-import { Shield, Upload, Settings, Radio, RefreshCw } from 'lucide-react';
+import { Shield, Upload, Radio, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface TopBarProps {
   onUploadClick: () => void;
-  onSettingsClick: () => void;
   onAnalyzeClick: () => void;
   isAnalyzing: boolean;
-  hasApiKey: boolean;
   supplierCount: number;
 }
 
 export function TopBar({ 
   onUploadClick, 
-  onSettingsClick, 
   onAnalyzeClick, 
   isAnalyzing, 
-  hasApiKey,
   supplierCount 
 }: TopBarProps) {
   return (
@@ -52,20 +48,11 @@ export function TopBar({
           variant="default" 
           size="sm" 
           onClick={onAnalyzeClick}
-          disabled={!hasApiKey || isAnalyzing}
+          disabled={isAnalyzing}
           className="gap-2"
         >
           <RefreshCw className={`w-4 h-4 ${isAnalyzing ? 'animate-spin' : ''}`} />
           <span className="hidden sm:inline">{isAnalyzing ? 'Analyzing...' : 'Analyze All'}</span>
-        </Button>
-        
-        <Button 
-          variant="ghost" 
-          size="icon"
-          onClick={onSettingsClick}
-          className="w-9 h-9"
-        >
-          <Settings className="w-4 h-4" />
         </Button>
       </div>
     </header>
