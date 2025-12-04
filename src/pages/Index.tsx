@@ -9,7 +9,6 @@ import { useRiskAnalysis } from '@/hooks/useRiskAnalysis';
 import { useApiKey } from '@/hooks/useApiKey';
 import { SupplierWithRisk } from '@/types/supplier';
 import { useToast } from '@/hooks/use-toast';
-import { Helmet } from 'react-helmet-async';
 
 export default function Index() {
   const { toast } = useToast();
@@ -80,52 +79,45 @@ export default function Index() {
   }, [parseCSV, toast]);
 
   return (
-    <>
-      <Helmet>
-        <title>SENTINEL - Supply Chain Risk Dashboard | GlobalFoundries</title>
-        <meta name="description" content="Real-time supply chain risk monitoring and analysis for the semiconductor industry. Track supplier risks with AI-powered intelligence." />
-      </Helmet>
+    <div className="h-screen flex flex-col bg-background overflow-hidden">
+      <TopBar
+        onUploadClick={() => setIsUploadOpen(true)}
+        onSettingsClick={() => setIsSettingsOpen(true)}
+        onAnalyzeClick={handleAnalyzeAll}
+        isAnalyzing={isAnalyzing}
+        hasApiKey={hasApiKey}
+        supplierCount={suppliers.length}
+      />
       
-      <div className="h-screen flex flex-col bg-background overflow-hidden">
-        <TopBar
-          onUploadClick={() => setIsUploadOpen(true)}
-          onSettingsClick={() => setIsSettingsOpen(true)}
-          onAnalyzeClick={handleAnalyzeAll}
-          isAnalyzing={isAnalyzing}
-          hasApiKey={hasApiKey}
-          supplierCount={suppliers.length}
+      <div className="flex-1 flex overflow-hidden">
+        <Sidebar
+          suppliers={suppliers}
+          selectedSupplierId={selectedSupplier?.id ?? null}
+          onSupplierSelect={handleSupplierSelect}
+          uploadProgress={uploadProgress}
+          analysisProgress={analysisProgress}
         />
         
-        <div className="flex-1 flex overflow-hidden">
-          <Sidebar
-            suppliers={suppliers}
-            selectedSupplierId={selectedSupplier?.id ?? null}
-            onSupplierSelect={handleSupplierSelect}
-            uploadProgress={uploadProgress}
-            analysisProgress={analysisProgress}
-          />
-          
-          <SupplierMap
-            suppliers={suppliers}
-            selectedSupplier={selectedSupplier}
-            onMarkerClick={handleSupplierSelect}
-          />
-        </div>
-        
-        <SettingsModal
-          isOpen={isSettingsOpen}
-          onClose={() => setIsSettingsOpen(false)}
-          apiKey={apiKey}
-          onApiKeyChange={setApiKey}
-        />
-        
-        <UploadModal
-          isOpen={isUploadOpen}
-          onClose={() => setIsUploadOpen(false)}
-          onFileSelect={handleFileUpload}
-          isLoading={isUploading}
+        <SupplierMap
+          suppliers={suppliers}
+          selectedSupplier={selectedSupplier}
+          onMarkerClick={handleSupplierSelect}
         />
       </div>
-    </>
+      
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        apiKey={apiKey}
+        onApiKeyChange={setApiKey}
+      />
+      
+      <UploadModal
+        isOpen={isUploadOpen}
+        onClose={() => setIsUploadOpen(false)}
+        onFileSelect={handleFileUpload}
+        isLoading={isUploading}
+      />
+    </div>
   );
 }
