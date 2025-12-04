@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,11 @@ interface SettingsModalProps {
 export function SettingsModal({ isOpen, onClose, apiKey, onApiKeyChange }: SettingsModalProps) {
   const [inputValue, setInputValue] = useState(apiKey);
   const [saved, setSaved] = useState(false);
+  
+  // Sync input value when apiKey changes (e.g., loaded from localStorage)
+  React.useEffect(() => {
+    setInputValue(apiKey);
+  }, [apiKey]);
   
   const handleSave = () => {
     onApiKeyChange(inputValue);
