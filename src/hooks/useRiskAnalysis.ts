@@ -5,17 +5,17 @@ const GDELT_BASE_URL = 'https://api.gdeltproject.org/api/v2/doc/doc';
 
 // === 1. GDELT LOGIC (SIMPLIFIED) ===
 function buildGDELTQuery(countryCode: string, city: string, supplierName: string, countryName: string): string {
-  // FIX: Use ONLY single words to prevent "Phrase too short" errors from GDELT
-  const riskKeywords = '(tariff OR strike OR shortage OR flood OR earthquake OR outage OR storm OR disaster OR congestion OR evacuation)';
+  // FIX: GDELT only allows parentheses around OR statements - no nested AND
+  const riskKeywords = 'tariff OR strike OR shortage OR flood OR earthquake OR outage OR storm OR disaster OR congestion OR evacuation';
   
   // Clean inputs to remove quotes or special chars
   const safeCity = city.replace(/[^a-zA-Z0-9\s]/g, ''); 
-  const safeSupplier = supplierName.split(' ')[0].replace(/[^a-zA-Z0-9]/g, ''); // Use first word of supplier only (e.g. "Siltronic" instead of "Siltronic AG")
+  const safeSupplier = supplierName.split(' ')[0].replace(/[^a-zA-Z0-9]/g, '');
   
-  // Logic: (Risk) AND (City OR Supplier OR Country+Industry)
-  const targetKeywords = `("${safeCity}" OR "${safeSupplier}" OR (semiconductor AND "${countryName}"))`;
+  // Simple OR-only targets - no nested AND allowed by GDELT
+  const targetKeywords = `"${safeCity}" OR "${safeSupplier}"`;
 
-  const finalQuery = `${riskKeywords} AND ${targetKeywords}`;
+  const finalQuery = `(${riskKeywords}) AND (${targetKeywords})`;
   
   // Debug log
   console.log(`🔍 GDELT Query for ${city}:`, finalQuery);
@@ -83,8 +83,8 @@ Output JSON only:
   "relevant_news_indices": [0, 2]
 }`;
 
-  // FALLBACK STRATEGY: Try modern models first, fall back to older ones if 404
-  const models = ['gemini-1.5-flash', 'gemini-1.5-flash-latest', 'gemini-pro'];
+  // FALLBACK STRATEGY: gemini-2.0-flash works with this API key
+  const models = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-pro'];
   
   for (const model of models) {
     try {
