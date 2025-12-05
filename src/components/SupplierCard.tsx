@@ -93,7 +93,7 @@ export function SupplierCard({ supplier, isSelected, onClick }: SupplierCardProp
       onClick={onClick}
       className={cn(
         'p-3 rounded-lg border cursor-pointer transition-all duration-200',
-        'hover:bg-secondary/50',
+        'hover:bg-secondary/50 shadow-sm',
         isSelected 
           ? 'bg-secondary border-primary/50 ring-1 ring-primary/30' 
           : 'bg-card border-border',

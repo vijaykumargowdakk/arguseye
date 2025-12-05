@@ -244,28 +244,28 @@ export function createPopupContent(supplier: SupplierWithRisk): string {
     const factorsHtml = riskAnalysis.key_risk_factors?.length 
       ? `<div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px;">
           ${riskAnalysis.key_risk_factors.slice(0, 4).map(f => 
-            `<span style="font-size: 10px; background: rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 9999px;">#${f}</span>`
+            `<span style="font-size: 10px; background: var(--popup-tag-bg, rgba(0,0,0,0.1)); padding: 2px 6px; border-radius: 9999px;">#${f}</span>`
           ).join('')}
          </div>`
       : '';
     
     // Evidence section
     const relevantArticlesHtml = riskAnalysis.relevant_articles?.length
-      ? `<div style="margin-top: 8px; padding: 8px; background: rgba(255,255,255,0.05); border-radius: 6px;">
-          <p style="font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em; color: #888; margin-bottom: 6px;">📊 Evidence Chain</p>
-          <p style="font-size: 11px; color: #aaa; margin-bottom: 8px;">Analyzed <strong style="color: #fff;">${scannedCount}</strong> articles</p>
+      ? `<div style="margin-top: 8px; padding: 8px; background: var(--popup-section-bg, rgba(0,0,0,0.05)); border-radius: 6px;">
+          <p style="font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--popup-muted); margin-bottom: 6px;">📊 Evidence Chain</p>
+          <p style="font-size: 11px; color: var(--popup-muted); margin-bottom: 8px;">Analyzed <strong style="color: var(--popup-text);">${scannedCount}</strong> articles</p>
           ${riskAnalysis.relevant_articles.slice(0, 2).map(a => 
-            `<div style="margin-bottom: 6px; padding: 6px; background: rgba(0,0,0,0.3); border-radius: 4px;">
-              <p style="font-size: 11px; color: #fff; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${a.title}</p>
-              <p style="font-size: 10px; color: #888; margin: 2px 0 0 0;">↳ ${a.reason}</p>
+            `<div style="margin-bottom: 6px; padding: 6px; background: var(--popup-article-bg, rgba(0,0,0,0.1)); border-radius: 4px;">
+              <p style="font-size: 11px; color: var(--popup-text); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${a.title}</p>
+              <p style="font-size: 10px; color: var(--popup-muted); margin: 2px 0 0 0;">↳ ${a.reason}</p>
             </div>`
           ).join('')}
          </div>`
-      : `<p style="font-size: 11px; color: #888; margin-top: 8px;">📊 Analyzed ${scannedCount} articles for this region</p>`;
+      : `<p style="font-size: 11px; color: var(--popup-muted); margin-top: 8px;">📊 Analyzed ${scannedCount} articles for this region</p>`;
     
     const sourcesHtml = riskAnalysis.sources?.length
-      ? `<div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #333;">
-          <p style="font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em; color: #666; margin-bottom: 6px;">Source Intel</p>
+      ? `<div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--popup-border);">
+          <p style="font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--popup-muted); margin-bottom: 6px;">Source Intel</p>
           ${riskAnalysis.sources.slice(0, 2).map(s => 
             `<a href="${s.url}" target="_blank" rel="noopener noreferrer" style="display: block; font-size: 11px; color: #3b82f6; text-decoration: none; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">↗ ${s.title}</a>`
           ).join('')}
@@ -273,18 +273,18 @@ export function createPopupContent(supplier: SupplierWithRisk): string {
       : (riskAnalysis.risk_level === 'Low' ? '<div style="font-size: 11px; color: #22c55e; margin-top: 8px;">✓ No active threats detected</div>' : '');
     
     riskHtml = `
-      <div style="border-top: 1px solid #333; padding-top: 10px; margin-top: 10px;">
+      <div style="border-top: 1px solid var(--popup-border); padding-top: 10px; margin-top: 10px;">
         <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
           <span style="font-size: 12px; font-weight: 600; color: ${riskColor};">
             ${riskAnalysis.risk_detected ? '⚠️ ' + riskAnalysis.risk_level + ' Risk' : '✓ Secure'}
           </span>
-          ${riskAnalysis.category !== 'None' ? `<span style="font-size: 10px; color: #888;">(${riskAnalysis.category})</span>` : ''}
+          ${riskAnalysis.category !== 'None' ? `<span style="font-size: 10px; color: var(--popup-muted);">(${riskAnalysis.category})</span>` : ''}
         </div>
-        <p style="font-size: 12px; color: #ccc; margin: 0 0 8px 0;">${riskAnalysis.summary}</p>
+        <p style="font-size: 12px; color: var(--popup-secondary); margin: 0 0 8px 0;">${riskAnalysis.summary}</p>
         ${relevantArticlesHtml}
         <div style="background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.2); border-radius: 6px; padding: 8px; margin-top: 8px;">
           <p style="font-size: 10px; color: #22c55e; margin: 0 0 4px 0; font-weight: 500;">Recommendation</p>
-          <p style="font-size: 11px; color: #fff; margin: 0;">${riskAnalysis.action_recommendation}</p>
+          <p style="font-size: 11px; color: var(--popup-text); margin: 0;">${riskAnalysis.action_recommendation}</p>
         </div>
         ${factorsHtml}
         ${sourcesHtml}
@@ -293,15 +293,15 @@ export function createPopupContent(supplier: SupplierWithRisk): string {
   } else if (analysisStatus === 'analyzing') {
     riskHtml = `<div style="font-size: 11px; color: #f59e0b; margin-top: 8px;">⏳ Analyzing risks...</div>`;
   } else {
-    riskHtml = `<div style="font-size: 11px; color: #666; margin-top: 8px;">Click "Analyze All" to assess risks</div>`;
+    riskHtml = `<div style="font-size: 11px; color: var(--popup-muted); margin-top: 8px;">Click "Analyze All" to assess risks</div>`;
   }
 
   return `
     <div style="min-width: 280px; max-width: 380px; font-family: system-ui, sans-serif;">
-      <h3 style="font-weight: 600; font-size: 14px; margin: 0 0 4px 0; color: #fff;">${supplier.supplierName}</h3>
-      <p style="font-size: 12px; color: #888; margin: 0 0 8px 0;">${supplier.city}, ${supplier.country}</p>
+      <h3 style="font-weight: 600; font-size: 14px; margin: 0 0 4px 0; color: var(--popup-text);">${supplier.supplierName}</h3>
+      <p style="font-size: 12px; color: var(--popup-muted); margin: 0 0 8px 0;">${supplier.city}, ${supplier.country}</p>
       <div style="display: flex; align-items: center; gap: 10px; font-size: 12px;">
-        <span style="color: #888;">${supplier.category}</span>
+        <span style="color: var(--popup-muted);">${supplier.category}</span>
         <span style="font-weight: 500; color: ${criticalityColor[supplier.criticality] || '#6b7280'};">${supplier.criticality}</span>
       </div>
       ${riskHtml}
