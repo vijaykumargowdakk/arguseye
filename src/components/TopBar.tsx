@@ -1,4 +1,4 @@
-import { Shield, Upload, Radio, RefreshCw, Download } from 'lucide-react';
+import { Eye, Upload, Radio, RefreshCw, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -6,6 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { ThemeToggle } from './ThemeToggle';
 
 interface TopBarProps {
   onUploadClick: () => void;
@@ -29,10 +30,10 @@ export function TopBar({
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
           <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center glow-primary">
-            <Shield className="w-5 h-5 text-primary" />
+            <Eye className="w-5 h-5 text-primary" />
           </div>
           <div className="flex flex-col">
-            <span className="text-sm font-bold tracking-wide text-gradient-primary">SUPPLYCHAIN SENTINEL</span>
+            <span className="text-sm font-bold tracking-wide text-gradient-primary">ARGUS EYE</span>
             <span className="text-[10px] text-muted-foreground -mt-0.5">Supply Chain Risk Monitor</span>
           </div>
         </div>
@@ -66,7 +67,7 @@ export function TopBar({
               <span className="hidden sm:inline">Export</span>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" className="z-[9999] bg-popover">
             <DropdownMenuItem onClick={onExportCSV}>
               Export as CSV
             </DropdownMenuItem>
@@ -86,6 +87,8 @@ export function TopBar({
           <RefreshCw className={`w-4 h-4 ${isAnalyzing ? 'animate-spin' : ''}`} />
           <span className="hidden sm:inline">{isAnalyzing ? 'Analyzing...' : 'Analyze All'}</span>
         </Button>
+        
+        <ThemeToggle />
       </div>
     </header>
   );

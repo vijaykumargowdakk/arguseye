@@ -2,41 +2,90 @@
 @tailwind components;
 @tailwind utilities;
 
-/* SENTINEL - Mission Control Dark Theme */
+/* ARGUS EYE - Mission Control Theme */
 
 @layer base {
+  /* Light Theme */
   :root {
-    --background: 222 47% 6%;
-    --foreground: 210 40% 98%;
+    --background: 0 0% 98%;
+    --foreground: 222 47% 11%;
 
-    --card: 222 47% 8%;
-    --card-foreground: 210 40% 98%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
 
-    --popover: 222 47% 10%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
 
-    --primary: 142 76% 45%;
-    --primary-foreground: 222 47% 6%;
+    --primary: 142 76% 36%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 217 33% 17%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 222 47% 11%;
 
-    --muted: 217 33% 14%;
-    --muted-foreground: 215 20% 55%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 9% 46%;
 
     --accent: 38 92% 50%;
-    --accent-foreground: 222 47% 6%;
+    --accent-foreground: 222 47% 11%;
 
     --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 217 33% 20%;
-    --input: 217 33% 17%;
-    --ring: 142 76% 45%;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 142 76% 36%;
 
     --radius: 0.5rem;
 
     /* Mission Control specific tokens */
+    --risk-critical: 0 72% 51%;
+    --risk-high: 25 95% 53%;
+    --risk-medium: 38 92% 50%;
+    --risk-low: 142 76% 36%;
+    --risk-secure: 142 76% 36%;
+    --risk-analyzing: 38 92% 50%;
+
+    --glow-primary: 0 0 20px hsl(142 76% 36% / 0.2);
+    --glow-critical: 0 0 20px hsl(0 72% 51% / 0.3);
+    --glow-accent: 0 0 20px hsl(38 92% 50% / 0.2);
+
+    --sidebar-background: 220 14% 96%;
+    --sidebar-foreground: 222 47% 11%;
+    --sidebar-primary: 142 76% 36%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 14% 92%;
+    --sidebar-accent-foreground: 222 47% 11%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 142 76% 36%;
+
+    --topbar-background: 0 0% 100%;
+    --topbar-border: 220 13% 91%;
+
+    --map-overlay: 0 0% 100% / 0.85;
+  }
+
+  /* Dark Theme */
+  .dark {
+    --background: 222 47% 6%;
+    --foreground: 210 40% 98%;
+    --card: 222 47% 8%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222 47% 10%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 142 76% 45%;
+    --primary-foreground: 222 47% 6%;
+    --secondary: 217 33% 17%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217 33% 14%;
+    --muted-foreground: 215 20% 55%;
+    --accent: 38 92% 50%;
+    --accent-foreground: 222 47% 6%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217 33% 20%;
+    --input: 217 33% 17%;
+    --ring: 142 76% 45%;
+
     --risk-critical: 0 72% 51%;
     --risk-high: 25 95% 53%;
     --risk-medium: 38 92% 50%;
@@ -62,36 +111,6 @@
 
     --map-overlay: 222 47% 6% / 0.85;
   }
-
-  .dark {
-    --background: 222 47% 6%;
-    --foreground: 210 40% 98%;
-    --card: 222 47% 8%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222 47% 10%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 142 76% 45%;
-    --primary-foreground: 222 47% 6%;
-    --secondary: 217 33% 17%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217 33% 14%;
-    --muted-foreground: 215 20% 55%;
-    --accent: 38 92% 50%;
-    --accent-foreground: 222 47% 6%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217 33% 20%;
-    --input: 217 33% 17%;
-    --ring: 142 76% 45%;
-    --sidebar-background: 222 47% 7%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 142 76% 45%;
-    --sidebar-primary-foreground: 222 47% 6%;
-    --sidebar-accent: 217 33% 14%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 217 33% 18%;
-    --sidebar-ring: 142 76% 45%;
-  }
 }
 
 @layer base {
@@ -102,10 +121,6 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "rlig" 1, "calt" 1;
-  }
-
-  html {
-    @apply dark;
   }
 }
 
@@ -158,69 +173,75 @@
   }
 }
 
-/* Leaflet Map Overrides for Dark Theme */
+/* Leaflet Map Overrides */
 .leaflet-container {
-  background: hsl(222 47% 6%);
+  background: hsl(var(--background));
 }
 
+/* Light mode - normal tiles */
 .leaflet-tile-pane {
+  filter: none;
+}
+
+/* Dark mode - inverted tiles */
+.dark .leaflet-tile-pane {
   filter: brightness(0.6) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.7);
 }
 
 .leaflet-popup-content-wrapper {
-  background: hsl(222 47% 10%);
-  color: hsl(210 40% 98%);
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
   border-radius: 0.5rem;
-  border: 1px solid hsl(217 33% 20%);
+  border: 1px solid hsl(var(--border));
 }
 
 .leaflet-popup-tip {
-  background: hsl(222 47% 10%);
-  border: 1px solid hsl(217 33% 20%);
+  background: hsl(var(--popover));
+  border: 1px solid hsl(var(--border));
 }
 
 .leaflet-popup-close-button {
-  color: hsl(215 20% 55%) !important;
+  color: hsl(var(--muted-foreground)) !important;
 }
 
 .leaflet-popup-close-button:hover {
-  color: hsl(210 40% 98%) !important;
+  color: hsl(var(--foreground)) !important;
 }
 
 .leaflet-control-zoom a {
-  background: hsl(222 47% 10%) !important;
-  color: hsl(210 40% 98%) !important;
-  border-color: hsl(217 33% 20%) !important;
+  background: hsl(var(--popover)) !important;
+  color: hsl(var(--popover-foreground)) !important;
+  border-color: hsl(var(--border)) !important;
 }
 
 .leaflet-control-zoom a:hover {
-  background: hsl(217 33% 17%) !important;
+  background: hsl(var(--secondary)) !important;
 }
 
 .leaflet-control-attribution {
-  background: hsl(222 47% 6% / 0.8) !important;
-  color: hsl(215 20% 55%) !important;
+  background: hsl(var(--background) / 0.8) !important;
+  color: hsl(var(--muted-foreground)) !important;
 }
 
 .leaflet-control-attribution a {
-  color: hsl(142 76% 45%) !important;
+  color: hsl(var(--primary)) !important;
 }
 
-/* Custom scrollbar for dark theme */
+/* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: hsl(222 47% 8%);
+  background: hsl(var(--muted));
 }
 
 ::-webkit-scrollbar-thumb {
-  background: hsl(217 33% 25%);
+  background: hsl(var(--border));
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(217 33% 35%);
+  background: hsl(var(--muted-foreground));
 }

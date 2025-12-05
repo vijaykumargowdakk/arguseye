@@ -51,7 +51,7 @@ export function SupplierMap({ suppliers, selectedSupplier, onMarkerClick }: Supp
   const containerRef = useRef<HTMLDivElement>(null);
   const markersRef = useRef<Map<number, L.Marker>>(new Map());
 
-  // Initialize map
+  // Initialize map and fit to suppliers
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
@@ -65,6 +65,13 @@ export function SupplierMap({ suppliers, selectedSupplier, onMarkerClick }: Supp
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(mapRef.current);
+
+    // Fit map to supplier bounds if available
+    const validSuppliers = suppliers.filter(s => s.lat && s.lon);
+    if (validSuppliers.length > 0) {
+      const bounds = L.latLngBounds(validSuppliers.map(s => [s.lat!, s.lon!]));
+      mapRef.current.fitBounds(bounds, { padding: [50, 50], maxZoom: 6 });
+    }
 
     return () => {
       if (mapRef.current) {
