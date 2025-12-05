@@ -47,7 +47,7 @@ export function Sidebar({
   }, [suppliers]);
 
   return (
-    <aside className="w-80 lg:w-96 bg-sidebar border-r border-sidebar-border flex flex-col shrink-0">
+    <aside className="w-80 lg:w-96 bg-sidebar border-r border-sidebar-border flex flex-col shrink-0 shadow-sm">
       {/* Header */}
       <div className="p-4 border-b border-sidebar-border">
         <div className="relative">

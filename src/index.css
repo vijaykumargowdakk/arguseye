@@ -7,7 +7,7 @@
 @layer base {
   /* Light Theme */
   :root {
-    --background: 0 0% 98%;
+    --background: 210 20% 98%;
     --foreground: 222 47% 11%;
 
     --card: 0 0% 100%;
@@ -19,19 +19,19 @@
     --primary: 142 76% 36%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 14% 96%;
+    --secondary: 220 14% 94%;
     --secondary-foreground: 222 47% 11%;
 
-    --muted: 220 14% 96%;
+    --muted: 220 14% 94%;
     --muted-foreground: 220 9% 46%;
 
     --accent: 38 92% 50%;
-    --accent-foreground: 222 47% 11%;
+    --accent-foreground: 0 0% 100%;
 
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 13% 91%;
+    --border: 220 13% 87%;
     --input: 220 13% 91%;
     --ring: 142 76% 36%;
 
@@ -45,23 +45,23 @@
     --risk-secure: 142 76% 36%;
     --risk-analyzing: 38 92% 50%;
 
-    --glow-primary: 0 0 20px hsl(142 76% 36% / 0.2);
-    --glow-critical: 0 0 20px hsl(0 72% 51% / 0.3);
-    --glow-accent: 0 0 20px hsl(38 92% 50% / 0.2);
+    --glow-primary: 0 0 20px hsl(142 76% 36% / 0.15);
+    --glow-critical: 0 0 20px hsl(0 72% 51% / 0.2);
+    --glow-accent: 0 0 20px hsl(38 92% 50% / 0.15);
 
-    --sidebar-background: 220 14% 96%;
+    --sidebar-background: 220 20% 97%;
     --sidebar-foreground: 222 47% 11%;
     --sidebar-primary: 142 76% 36%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 220 14% 92%;
     --sidebar-accent-foreground: 222 47% 11%;
-    --sidebar-border: 220 13% 91%;
+    --sidebar-border: 220 13% 87%;
     --sidebar-ring: 142 76% 36%;
 
     --topbar-background: 0 0% 100%;
-    --topbar-border: 220 13% 91%;
+    --topbar-border: 220 13% 87%;
 
-    --map-overlay: 0 0% 100% / 0.85;
+    --map-overlay: 0 0% 100% / 0.9;
   }
 
   /* Dark Theme */
@@ -176,6 +176,23 @@
 /* Leaflet Map Overrides */
 .leaflet-container {
   background: hsl(var(--background));
+  --popup-text: hsl(var(--popover-foreground));
+  --popup-secondary: hsl(var(--muted-foreground));
+  --popup-muted: hsl(220 9% 46%);
+  --popup-border: hsl(var(--border));
+  --popup-section-bg: hsl(var(--muted) / 0.5);
+  --popup-article-bg: hsl(var(--secondary));
+  --popup-tag-bg: hsl(var(--secondary));
+}
+
+.dark .leaflet-container {
+  --popup-text: #fff;
+  --popup-secondary: #ccc;
+  --popup-muted: #888;
+  --popup-border: #333;
+  --popup-section-bg: rgba(255,255,255,0.05);
+  --popup-article-bg: rgba(0,0,0,0.3);
+  --popup-tag-bg: rgba(255,255,255,0.1);
 }
 
 /* Light mode - normal tiles */
@@ -193,6 +210,7 @@
   color: hsl(var(--popover-foreground));
   border-radius: 0.5rem;
   border: 1px solid hsl(var(--border));
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
 }
 
 .leaflet-popup-tip {
@@ -225,6 +243,17 @@
 
 .leaflet-control-attribution a {
   color: hsl(var(--primary)) !important;
+}
+
+/* Light mode card shadows for differentiation */
+:root .bg-card,
+:root .bg-sidebar {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.dark .bg-card,
+.dark .bg-sidebar {
+  box-shadow: none;
 }
 
 /* Custom scrollbar */
