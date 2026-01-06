@@ -43,10 +43,11 @@ function getIcon(supplier: SupplierWithRisk): L.DivIcon {
 interface SupplierMapProps {
   suppliers: SupplierWithRisk[];
   selectedSupplier: SupplierWithRisk | null;
+  currentlyAnalyzingId: number | null;
   onMarkerClick: (supplier: SupplierWithRisk) => void;
 }
 
-export function SupplierMap({ suppliers, selectedSupplier, onMarkerClick }: SupplierMapProps) {
+export function SupplierMap({ suppliers, selectedSupplier, currentlyAnalyzingId, onMarkerClick }: SupplierMapProps) {
   const mapRef = useRef<L.Map | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const markersRef = useRef<Map<number, L.Marker>>(new Map());
@@ -130,6 +131,25 @@ export function SupplierMap({ suppliers, selectedSupplier, onMarkerClick }: Supp
       marker?.openPopup();
     }
   }, [selectedSupplier]);
+
+  // Fly to currently analyzing supplier with smooth animation
+  useEffect(() => {
+    if (!mapRef.current || !currentlyAnalyzingId) return;
+    
+    const supplier = suppliers.find(s => s.id === currentlyAnalyzingId);
+    if (supplier?.lat && supplier?.lon) {
+      mapRef.current.flyTo([supplier.lat, supplier.lon], 5, { 
+        duration: 1.2,
+        easeLinearity: 0.25
+      });
+      
+      // Open popup with slight delay for dramatic effect
+      setTimeout(() => {
+        const marker = markersRef.current.get(currentlyAnalyzingId);
+        marker?.openPopup();
+      }, 800);
+    }
+  }, [currentlyAnalyzingId, suppliers]);
 
   return (
     <div className="flex-1 relative">

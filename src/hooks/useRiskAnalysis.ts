@@ -142,6 +142,7 @@ function determineCategory(factors: string[]): RiskAnalysis['category'] {
 export function useRiskAnalysis() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState<{ current: number; total: number } | null>(null);
+  const [currentlyAnalyzingId, setCurrentlyAnalyzingId] = useState<number | null>(null);
 
   const analyzeSupplier = useCallback(async (
     supplier: SupplierWithRisk,
@@ -150,6 +151,7 @@ export function useRiskAnalysis() {
     onComplete: (id: number, analysis: RiskAnalysis, headlines?: string[]) => void,
     onError: (id: number) => void
   ) => {
+    setCurrentlyAnalyzingId(supplier.id);
     onAnalyzing(supplier.id);
     try {
       const articles = await fetchGDELTNews(
@@ -199,7 +201,8 @@ export function useRiskAnalysis() {
     
     setIsAnalyzing(false);
     setAnalysisProgress(null);
+    setCurrentlyAnalyzingId(null);
   }, [analyzeSupplier]);
 
-  return { isAnalyzing, analysisProgress, analyzeSupplier, analyzeAllSuppliers };
+  return { isAnalyzing, analysisProgress, currentlyAnalyzingId, analyzeSupplier, analyzeAllSuppliers };
 }

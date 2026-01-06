@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 interface SupplierCardProps {
   supplier: SupplierWithRisk;
   isSelected: boolean;
+  isAnalyzing?: boolean;
   onClick: () => void;
 }
 
@@ -84,7 +85,7 @@ function getCriticalityColor(criticality: string) {
   }
 }
 
-export function SupplierCard({ supplier, isSelected, onClick }: SupplierCardProps) {
+export function SupplierCard({ supplier, isSelected, isAnalyzing, onClick }: SupplierCardProps) {
   const styles = getRiskStyles(supplier);
   const StatusIcon = styles.icon;
   
@@ -97,6 +98,7 @@ export function SupplierCard({ supplier, isSelected, onClick }: SupplierCardProp
         isSelected 
           ? 'bg-secondary border-primary/50 ring-1 ring-primary/30' 
           : 'bg-card border-border',
+        isAnalyzing && 'ring-2 ring-amber-500/50 border-amber-500 bg-amber-500/5 animate-pulse',
         styles.cardGlow
       )}
     >

@@ -25,7 +25,7 @@ export default function Index() {
     setSupplierError
   } = useSuppliers();
   
-  const { isAnalyzing, analysisProgress, analyzeAllSuppliers } = useRiskAnalysis();
+  const { isAnalyzing, analysisProgress, currentlyAnalyzingId, analyzeAllSuppliers } = useRiskAnalysis();
 
   const handleSupplierSelect = useCallback((supplier: SupplierWithRisk) => {
     setSelectedSupplier(prev => prev?.id === supplier.id ? null : supplier);
@@ -81,6 +81,7 @@ export default function Index() {
         <Sidebar
           suppliers={suppliers}
           selectedSupplierId={selectedSupplier?.id ?? null}
+          currentlyAnalyzingId={currentlyAnalyzingId}
           onSupplierSelect={handleSupplierSelect}
           uploadProgress={uploadProgress}
           analysisProgress={analysisProgress}
@@ -89,6 +90,7 @@ export default function Index() {
         <SupplierMap
           suppliers={suppliers}
           selectedSupplier={selectedSupplier}
+          currentlyAnalyzingId={currentlyAnalyzingId}
           onMarkerClick={handleSupplierSelect}
         />
       </div>

@@ -8,6 +8,7 @@ import { useState, useMemo } from 'react';
 interface SidebarProps {
   suppliers: SupplierWithRisk[];
   selectedSupplierId: number | null;
+  currentlyAnalyzingId: number | null;
   onSupplierSelect: (supplier: SupplierWithRisk) => void;
   uploadProgress: { current: number; total: number } | null;
   analysisProgress: { current: number; total: number } | null;
@@ -16,6 +17,7 @@ interface SidebarProps {
 export function Sidebar({ 
   suppliers, 
   selectedSupplierId, 
+  currentlyAnalyzingId,
   onSupplierSelect,
   uploadProgress,
   analysisProgress
@@ -93,16 +95,26 @@ export function Sidebar({
             </div>
           )}
           {analysisProgress && (
-            <div className="flex items-center gap-2 text-xs">
-              <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
-                <div 
-                  className="h-full bg-accent transition-all duration-300"
-                  style={{ width: `${(analysisProgress.current / analysisProgress.total) * 100}%` }}
-                />
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-xs">
+                <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-accent transition-all duration-300"
+                    style={{ width: `${(analysisProgress.current / analysisProgress.total) * 100}%` }}
+                  />
+                </div>
+                <span className="text-muted-foreground shrink-0">
+                  {analysisProgress.current}/{analysisProgress.total}
+                </span>
               </div>
-              <span className="text-muted-foreground shrink-0">
-                Analyzing {analysisProgress.current}/{analysisProgress.total}
-              </span>
+              {currentlyAnalyzingId && (
+                <div className="flex items-center gap-2 text-xs animate-pulse">
+                  <div className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+                  <span className="text-amber-500 font-medium truncate">
+                    Scanning: {suppliers.find(s => s.id === currentlyAnalyzingId)?.supplierName}
+                  </span>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -121,6 +133,7 @@ export function Sidebar({
                 key={supplier.id}
                 supplier={supplier}
                 isSelected={selectedSupplierId === supplier.id}
+                isAnalyzing={currentlyAnalyzingId === supplier.id}
                 onClick={() => onSupplierSelect(supplier)}
               />
             ))
