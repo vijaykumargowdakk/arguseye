@@ -12,53 +12,16 @@ interface AnalyzeRequest {
   supplierName: string;
 }
 
-async function callGeminiWithRetry(apiKey: string, systemPrompt: string, userPrompt: string): Promise<Response> {
-  const maxRetries = 3;
-  
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
-    if (attempt > 0) {
-      const delay = Math.pow(2, attempt) * 1000; // 2s, 4s
-      console.log(`⏳ Retry attempt ${attempt + 1} after ${delay}ms...`);
-      await new Promise(resolve => setTimeout(resolve, delay));
-    }
-
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
-          generationConfig: { temperature: 0.7, maxOutputTokens: 1024 }
-        }),
-      }
-    );
-
-    // If not a rate limit, return immediately
-    if (response.status !== 429) {
-      return response;
-    }
-
-    // On rate limit, log and retry (unless last attempt)
-    console.warn(`Rate limited on attempt ${attempt + 1}`);
-    if (attempt === maxRetries - 1) {
-      return response; // Return the 429 response on final attempt
-    }
-  }
-
-  throw new Error('Unexpected retry loop exit');
-}
-
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY');
-    if (!GEMINI_API_KEY) {
-      console.error('GEMINI_API_KEY is not configured');
-      return new Response(JSON.stringify({ error: 'GEMINI_API_KEY not configured' }), {
+    const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
+    if (!LOVABLE_API_KEY) {
+      console.error('LOVABLE_API_KEY is not configured');
+      return new Response(JSON.stringify({ error: 'LOVABLE_API_KEY not configured' }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
@@ -87,13 +50,26 @@ Output JSON only:
   "relevant_news_indices": [0, 2]
 }`;
 
-    console.log(`🤖 Calling Google Gemini API...`);
+    console.log(`🤖 Calling Lovable AI Gateway...`);
     
-    const response = await callGeminiWithRetry(GEMINI_API_KEY, systemPrompt, userPrompt);
+    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ],
+      }),
+    });
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error(`Gemini API error ${response.status}: ${errorText}`);
+      console.error(`Lovable AI Gateway error ${response.status}: ${errorText}`);
       
       if (response.status === 429) {
         return new Response(JSON.stringify({ 
@@ -111,14 +87,31 @@ Output JSON only:
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
+
+      if (response.status === 402) {
+        return new Response(JSON.stringify({ 
+          error: 'Payment required. Please add funds to your Lovable AI workspace.',
+          success: false,
+          analysis: {
+            risk_level: 'Low',
+            summary: 'Payment required for AI analysis.',
+            action_recommendation: 'Add credits to your Lovable workspace.',
+            key_risk_factors: [],
+            relevant_news_indices: []
+          }
+        }), {
+          status: 402,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
       
-      throw new Error(`Gemini API error: ${response.status}`);
+      throw new Error(`Lovable AI Gateway error: ${response.status}`);
     }
 
     const data = await response.json();
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const text = data.choices?.[0]?.message?.content || '';
     
-    console.log(`✅ Got response from Gemini API`);
+    console.log(`✅ Got response from Lovable AI Gateway`);
     
     const cleanText = text.replace(/```json/g, '').replace(/```/g, '').trim();
     const jsonMatch = cleanText.match(/\{[\s\S]*\}/);
