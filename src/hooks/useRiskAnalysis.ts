@@ -194,7 +194,7 @@ export function useRiskAnalysis() {
     for (let i = 0; i < suppliers.length; i++) {
       setAnalysisProgress({ current: i + 1, total: suppliers.length });
       await analyzeSupplier(suppliers[i], apiKey, onAnalyzing, onComplete, onError);
-      if (i < suppliers.length - 1) await new Promise(resolve => setTimeout(resolve, 500));
+      if (i < suppliers.length - 1) await new Promise(resolve => setTimeout(resolve, 2000));
     }
     
     setIsAnalyzing(false);
