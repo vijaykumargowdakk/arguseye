@@ -12,8 +12,44 @@ interface AnalyzeRequest {
   supplierName: string;
 }
 
+async function callGeminiWithRetry(apiKey: string, systemPrompt: string, userPrompt: string): Promise<Response> {
+  const maxRetries = 3;
+  
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    if (attempt > 0) {
+      const delay = Math.pow(2, attempt) * 1000; // 2s, 4s
+      console.log(`⏳ Retry attempt ${attempt + 1} after ${delay}ms...`);
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
+          generationConfig: { temperature: 0.7, maxOutputTokens: 1024 }
+        }),
+      }
+    );
+
+    // If not a rate limit, return immediately
+    if (response.status !== 429) {
+      return response;
+    }
+
+    // On rate limit, log and retry (unless last attempt)
+    console.warn(`Rate limited on attempt ${attempt + 1}`);
+    if (attempt === maxRetries - 1) {
+      return response; // Return the 429 response on final attempt
+    }
+  }
+
+  throw new Error('Unexpected retry loop exit');
+}
+
 serve(async (req) => {
-  // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
@@ -28,7 +64,7 @@ serve(async (req) => {
       });
     }
 
-    const { headlines, city, country, supplierName }: AnalyzeRequest = await req.json();
+    const { headlines, city, country }: AnalyzeRequest = await req.json();
     
     console.log(`📊 Analyzing risk for ${city}, ${country} with ${headlines.length} headlines`);
 
@@ -51,30 +87,9 @@ Output JSON only:
   "relevant_news_indices": [0, 2]
 }`;
 
-    console.log(`🤖 Calling Google Gemini API directly...`);
-
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: `${systemPrompt}\n\n${userPrompt}` }
-              ]
-            }
-          ],
-          generationConfig: {
-            temperature: 0.7,
-            maxOutputTokens: 1024,
-          }
-        }),
-      }
-    );
+    console.log(`🤖 Calling Google Gemini API...`);
+    
+    const response = await callGeminiWithRetry(GEMINI_API_KEY, systemPrompt, userPrompt);
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -105,7 +120,6 @@ Output JSON only:
     
     console.log(`✅ Got response from Gemini API`);
     
-    // Remove Markdown formatting if present
     const cleanText = text.replace(/```json/g, '').replace(/```/g, '').trim();
     const jsonMatch = cleanText.match(/\{[\s\S]*\}/);
     
@@ -116,7 +130,6 @@ Output JSON only:
       });
     }
 
-    // Fallback if parsing fails
     return new Response(JSON.stringify({ 
       success: false, 
       error: 'Failed to parse AI response',
