@@ -55,7 +55,7 @@ export function Sidebar({
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
-            placeholder="Search suppliers..."
+            placeholder="https://arguseye.vijaykumarkk.in/"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-9 bg-sidebar-accent border-sidebar-border"
