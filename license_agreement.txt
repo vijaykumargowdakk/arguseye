@@ -1,0 +1,29 @@
+PROPRIETARY AND CONFIDENTIAL LICENSE
+Copyright (c) 2026 Vijay Kumar Gowda K K
+All Rights Reserved.
+
+1. EXCLUSIVE OWNERSHIP
+This software, including all source code, documentation, scripts, assets, database schemas, and overall architecture (collectively referred to as the "Software"), is the sole and exclusive intellectual property of Vijay Kumar Gowda K K.
+
+2. REQUIREMENT OF SIGNED, WRITTEN CONSENT
+This Software is not open-source. Any use, copying, cloning, reproduction, distribution, transmission, display, sale, or licensing of this Software—whether in whole or in part—is strictly prohibited without the express, formal, and physically or cryptographically signed written consent of Vijay Kumar Gowda K K.
+Verbal agreements, informal understandings, email conversations, implied permissions, or past collaborations of any kind are completely invalid, hold no legal weight, and do not constitute authorization.
+
+3. ABSOLUTE OWNERSHIP OF DERIVATIVE WORKS
+Any unauthorized modification, adaptation, translation, reverse engineering, decompilation, or creation of derivative works based upon this Software is strictly prohibited.
+In the event that unauthorized derivative works, adaptations, or modified versions of this Software are created by any party, regardless of how much the original code has been altered:
+
+Complete Transfer of Rights: Vijay Kumar Gowda K K retains absolute, sole, and exclusive ownership over any and all such derivative works.
+
+No Creator Rights: No ownership rights, intellectual property rights, or usage rights are granted to the creator, individual, or entity that produced the unauthorized derivative works.
+
+Prohibition on Monetization: The creator of the unauthorized derivative work is legally barred from monetizing, deploying, distributing, or claiming ownership over the modified software under any circumstances.
+
+4. NO IMPLIED LICENSE
+The existence of this codebase on any public or private repository, accidental exposure, unauthorized leak, or unauthorized access does not constitute a waiver of copyright, nor does it grant any express or implied license to view, use, execute, modify, or distribute this Software.
+
+5. ENFORCEMENT AND LIABILITY
+Any violation of these terms constitutes a severe infringement of intellectual property rights.
+
+Updated File Header
+You can use this updated header at the top of your most critical individual source files to reflect these strict terms:
